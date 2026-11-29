@@ -27,7 +27,7 @@ A home's scope is the tree it anchors:
 
 Recommend based on what exists:
 
-- **Existing home covering the current scope** — an existing `GLOSSARY.md`, `CONTEXT-MAP.md`, or legacy `CONTEXT.md`, and/or an existing ADR directory (`docs/adr`, `adr`, `doc/adr`, `decisions`, or context-local `src/<context>/adr/` / `src/<context>/docs/adr/`, case/plural variants holding ADR-shaped files): follow each where it lives, continuing its numbering, naming, and filename style. When glossary and ADR directory already have separate homes, keep each in its own home.
+- **Existing home covering the current scope** — an existing `GLOSSARY.md`, `CONTEXT-MAP.md`, or legacy `CONTEXT.md`, and/or an existing ADR directory (`docs/adr`, `adr`, `doc/adr`, `decisions`, or context-local `src/<context>/adr/` / `src/<context>/docs/adr/`, case/plural variants holding ADR-shaped files): recommend following each where it lives, continuing its numbering, naming, and filename style (keeping glossary and ADR directory in their own homes when already separate).
 - **No home, code repository (project root):** recommend the single-context or multi-context layout above. For single context, include consolidating both under `docs/` (`docs/GLOSSARY.md` + `docs/adr/`) as an option, plus the open option.
 - **Existing home not covering the topic (non-project multi-topic directory):** recommend a sibling topic-named subdirectory `B` (`B/GLOSSARY.md` + `B/adr/`), keeping the existing home among the options.
 - **Bare topic folder (not a project root):** recommend a topic-named subdirectory `B` (`B/GLOSSARY.md` + `B/adr/`).
