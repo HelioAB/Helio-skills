@@ -1,8 +1,12 @@
 # ADR Format
 
-ADRs live in the settled ADR directory — `B/adr/`, or an existing ADR directory followed where it lives — and use sequential numbering: `0001-slug.md`, `0002-slug.md`, etc. An existing directory's numbering and naming style is continued, not replaced.
+## Naming and placement
 
-Create the ADR directory lazily: only when the first ADR is needed.
+Write ADRs into the settled ADR directory using sequential numbering (`0001-slug.md`, `0002-slug.md`, …). Scan the target directory for the highest existing number and increment by one; numbering is independent per directory, and an existing directory's numbering and naming style is continued, not replaced.
+
+In a multi-context repo, route by blast radius across the settled ADR directories:
+- **System ADR directory:** architectural shape, cross-context integration patterns, cross-context data ownership, and repo-wide technology or compliance constraints.
+- **Context ADR directory:** decisions whose trade-offs and blast radius stay inside that single bounded context.
 
 ## Template
 
@@ -22,19 +26,13 @@ Only include these when they add genuine value. Most ADRs won't need them.
 - **Considered Options**: only when the rejected alternatives are worth remembering
 - **Consequences**: only when non-obvious downstream effects need to be called out
 
-## Numbering
-
-Scan the ADR directory for the highest existing number and increment by one.
-
 ## When to offer an ADR
 
-All three of these must be true:
+All three must be true; skip if any criterion fails:
 
 1. **Hard to reverse**: the cost of changing your mind later is meaningful
 2. **Surprising without context**: a future reader will look at the code and wonder "why on earth did they do it this way?"
 3. **The result of a real trade-off**: there were genuine alternatives and you picked one for specific reasons
-
-If a decision is easy to reverse, skip it: you'll just reverse it. If it's not surprising, nobody will wonder why. If there was no real alternative, there's nothing to record beyond "we did the obvious thing."
 
 ### What qualifies
 
