@@ -18,15 +18,17 @@ usage:
   node scripts/link-skill.mjs <skill> <worktree-path> [--link-dir <dir>]
   node scripts/link-skill.mjs remove <skill> [--link-dir <dir>]
 
-  status            list each link in <link-dir>, its target, and whether the
-                    target exists
+  status            list each link in each link dir, its target, and whether
+                    the target exists
   main              target the main worktree's skills/<skill> (the first entry
                     of "git worktree list", even when run inside a worktree)
   <worktree-path>   target <worktree-path>/skills/<skill>; must exist
   remove            delete only the link itself (idempotent)
 
 options:
-  --link-dir <dir>  link directory (default: <main-worktree>/.claude/skills)
+  --link-dir <dir>  link directory; restricts the command to this one dir
+                    (default: <main-worktree>/.claude/skills and
+                    <main-worktree>/.agents/skills)
 
 Replacing an existing link removes only the link itself. A real directory or
 file at the link path is refused — delete it manually first.
@@ -109,15 +111,16 @@ function checkSkillName(skill) {
 }
 
 function status(linkDir) {
+  console.log(linkDir);
   if (!fs.existsSync(linkDir)) {
-    console.log(`no link directory: ${linkDir}`);
+    console.log(`  no link directory`);
     return;
   }
   const entries = fs.readdirSync(linkDir, { withFileTypes: true }).sort((a, b) =>
     a.name.localeCompare(b.name)
   );
   if (!entries.length) {
-    console.log(`no links in ${linkDir}`);
+    console.log(`  no links`);
     return;
   }
   for (const entry of entries) {
@@ -126,15 +129,15 @@ function status(linkDir) {
     try {
       stat = fs.lstatSync(linkPath);
     } catch (e) {
-      console.log(`${entry.name} (unreadable: ${e.message})`);
+      console.log(`  ${entry.name} (unreadable: ${e.message})`);
       continue;
     }
     if (!isLink(stat)) {
-      console.log(`${entry.name} (not a link)`);
+      console.log(`  ${entry.name} (not a link)`);
       continue;
     }
     const target = cleanLinkTarget(fs.readlinkSync(linkPath), linkPath);
-    console.log(`${entry.name} -> ${target} (${fs.existsSync(target) ? 'ok' : 'MISSING'})`);
+    console.log(`  ${entry.name} -> ${target} (${fs.existsSync(target) ? 'ok' : 'MISSING'})`);
   }
 }
 
@@ -216,15 +219,17 @@ if (!pos.length) {
 }
 
 const main = mainWorktree();
-const dir = path.resolve(linkDir || path.join(main, '.claude', 'skills'));
+const dirs = linkDir
+  ? [path.resolve(linkDir)]
+  : ['.claude', '.agents'].map((d) => path.join(main, d, 'skills'));
 
 if (pos[0] === 'status') {
   if (pos.length > 1) die(`unexpected argument "${pos[1]}"`);
-  status(dir);
+  for (const dir of dirs) status(dir);
 } else if (pos[0] === 'remove') {
   if (pos.length !== 2) die('usage: node scripts/link-skill.mjs remove <skill> [--link-dir <dir>]');
-  remove(pos[1], dir);
+  for (const dir of dirs) remove(pos[1], dir);
 } else {
   if (pos.length !== 2) die('usage: node scripts/link-skill.mjs <skill> <main|worktree-path> [--link-dir <dir>]');
-  link(pos[0], pos[1], dir);
+  for (const dir of dirs) link(pos[0], pos[1], dir);
 }

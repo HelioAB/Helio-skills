@@ -16,7 +16,9 @@
 ├── .claude/
 │   ├── settings.json
 │   └── skills/            # 本地 junction 链接（gitignored），由 scripts/link-skill.mjs 管理
-├── scripts/               # link-skill.mjs：把 .claude/skills/<skill> 指向 worktree 或 main
+├── .agents/
+│   └── skills/            # 同上：与 .claude/skills 并列的本地链接目录
+├── scripts/               # link-skill.mjs：把 .claude/skills/、.agents/skills/ 中的 <skill> 指向 worktree 或 main
 └── CHANGELOG.md           # 仓库内唯一持久摘要
 ```
 
