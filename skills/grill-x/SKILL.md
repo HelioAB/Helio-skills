@@ -26,7 +26,7 @@ Each question is one self-contained block. Number blocks Q1, Q2, … across the 
 ```md
 **Q1 - <question title>**
 
-<Background: optional. Include only when a fact or contradiction affects the answer and the user may not know it; two sentences at most. Facts you have looked up go here, not into the body. Omit the whole block when there is none.>
+<Background: optional. Include only when a fact or contradiction affects the answer and the user may not know it; two sentences at most. Facts you have looked up go here, not into Reason or Options. Omit this paragraph when there is none.>
 
 **My recommendation**: **<answer in brief>**
 Reason: <why it beats the closest alternative. Compare only the listed option trade-offs; usually 1–3 sentences.>
@@ -48,7 +48,7 @@ Rules:
 Active only when invoked with "docs" (`/grill-x docs`) or when the user asks for docs, ADRs, or a glossary mid-session.
 
 - **On activation:** read [references/domain-modeling.md](references/domain-modeling.md) and [references/docs-layout.md](references/docs-layout.md) and apply them for the rest of the session.
-- **Unsettled location:** whenever the current scope has no settled docs location, ask the location question as the first block of the round before any write for that scope, and run the held-back writes at the start of the next round.
-- **Write step first:** whenever new terms settle or the user approves an offered ADR, execute real file writes at the very start of the turn — before fact-finding or drafting the round. Never defer writes until the session ends, never substitute narrated text for a real write, and never report a file before its write has run. Report each write in one line (path + short phrase), never a pasted excerpt. These writes are part of the loop and do not count as acting on the plan.
-- **Offer ADRs before writing:** when a newly settled decision meets the ADR criteria, add a standard question block to the round's frontier asking whether to record it; write it at the start of the next turn once approved. A qualifying decision is not off the frontier until its ADR offer is answered and any approved ADR is written.
-- **Touch boundary:** docs mode writes only `GLOSSARY.md` (`CONTEXT-MAP.md` in multi-context repos) and ADR files under settled ADR directories. Existing plans, logs, or notes in the directory are evidence to mine for facts and contradictions, never templates to imitate or mirror. Everything else waits for confirmed consensus.
+- **Unsettled location:** before any write for an unsettled scope, run it through the location matrix in [references/docs-layout.md](references/docs-layout.md). If a location question is needed, make it the first block of the round; run held-back writes (and any new-home declaration) at the start of the next turn.
+- **Write step first:** whenever new terms settle or the user approves an offered ADR, execute real file writes at the very start of the turn — before fact-finding or drafting the round. Never defer writes until session end, substitute narrated text for a real write, or report a file before writing it. Report each write in one line (path + short phrase), never a pasted excerpt. These writes are part of the loop and do not count as acting on the plan.
+- **Offer ADRs before writing:** when a newly settled decision meets the ADR criteria in [references/domain-modeling.md](references/domain-modeling.md), add a standard question block to the round's frontier asking whether to record it; write it at the start of the next turn once approved. A qualifying decision is not off the frontier until its ADR offer is answered and any approved ADR is written.
+- **Touch boundary:** docs mode writes only settled glossary files, settled ADR directories, and location declarations in `AGENTS.md`/`CLAUDE.md` (see [references/docs-layout.md](references/docs-layout.md) for exact paths). Existing plans, logs, or notes in the directory are evidence to mine for facts and contradictions, never templates to imitate or mirror. Everything else waits for confirmed consensus.

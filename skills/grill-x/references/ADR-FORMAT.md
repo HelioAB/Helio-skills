@@ -4,9 +4,11 @@
 
 Write ADRs into the settled ADR directory using sequential numbering (`0001-slug.md`, `0002-slug.md`, …). Scan the target directory for the highest existing number and increment by one; numbering is independent per directory, and an existing directory's numbering and naming style is continued, not replaced.
 
-In a multi-context repo, route by blast radius across the settled ADR directories:
-- **System ADR directory:** architectural shape, cross-context integration patterns, cross-context data ownership, and repo-wide technology or compliance constraints.
-- **Context ADR directory:** decisions whose trade-offs and blast radius stay inside that single bounded context.
+Route by blast radius across the settled ADR directories:
+- **System ADR directory** (default `docs/adr/`): architectural shape, cross-context integration patterns, cross-context data ownership, and repo-wide technology or compliance constraints.
+- **Package ADR directory** (Monorepo only, `<pkg>/docs/adr/`): decisions whose trade-offs and blast radius stay inside that single bounded context.
+
+A multi-context monolith keeps a single ADR directory (`docs/adr/`) for system-wide and context-internal decisions alike; package-level routing exists only in the Monorepo layout — or wherever legacy homes already hold several ADR directories, which you follow as found.
 
 ## Template
 
@@ -22,7 +24,7 @@ That's it. An ADR can be a single paragraph. The value is in recording *that* a 
 
 Only include these when they add genuine value. Most ADRs won't need them.
 
-- **Status** frontmatter (`proposed | accepted | deprecated | superseded by ADR-NNNN`, prefixing the directory/path for cross-directory references in multi-context repos): useful when decisions are revisited
+- **Status** frontmatter (`proposed | accepted | deprecated | superseded by ADR-NNNN`; prefix the relative path for cross-directory references when multiple ADR directories are settled, e.g. `superseded by packages/auth/docs/adr/0003-slug.md`): useful when decisions are revisited
 - **Considered Options**: only when the rejected alternatives are worth remembering
 - **Consequences**: only when non-obvious downstream effects need to be called out
 

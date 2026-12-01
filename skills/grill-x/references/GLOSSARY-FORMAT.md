@@ -10,7 +10,7 @@
 ## Language
 
 **Order**:
-{A one or two sentence description of the term}
+A confirmed request from a **Customer** to purchase one or more items.
 _Avoid_: Purchase, transaction
 
 **Invoice**:
@@ -31,18 +31,18 @@ _Avoid_: Client, buyer, account
 - **Only include domain terms specific to this context.** General programming concepts (timeouts, error types, utility patterns) do not belong even if used extensively.
 - **Group terms under subheadings** when natural clusters emerge; a flat list is fine for a single cohesive area.
 
-## CONTEXT-MAP.md (multi-context repos)
+## GLOSSARY-MAP.md (multi-context repos)
 
-Lists each bounded context, a relative link to its `GLOSSARY.md`, and how contexts relate:
+Lists each bounded context, a relative link to that context's glossary, and how contexts relate. In a multi-context monolith each context's glossary is a `docs/domains/<ctx>.md` file, structured exactly like the `GLOSSARY.md` template above:
 
 ```md
-# Context Map
+# Glossary Map
 
 ## Contexts
 
-- [Ordering](./src/ordering/GLOSSARY.md): receives and tracks customer orders
-- [Billing](./src/billing/GLOSSARY.md): generates invoices and processes payments
-- [Fulfillment](./src/fulfillment/GLOSSARY.md): manages warehouse picking and shipping
+- [Ordering](./domains/ordering.md): receives and tracks customer orders
+- [Billing](./domains/billing.md): generates invoices and processes payments
+- [Fulfillment](./domains/fulfillment.md): manages warehouse picking and shipping
 
 ## Relationships
 
@@ -50,3 +50,5 @@ Lists each bounded context, a relative link to its `GLOSSARY.md`, and how contex
 - **Fulfillment → Billing**: Fulfillment emits `ShipmentDispatched` events; Billing consumes them to generate invoices
 - **Ordering ↔ Billing**: Shared types for `CustomerId` and `Money`
 ```
+
+In a Monorepo, the root `docs/GLOSSARY-MAP.md` links to each package's `<pkg>/docs/GLOSSARY.md` instead.

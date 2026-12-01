@@ -2,18 +2,34 @@
 
 ## Workspace layout
 
-- **Code repository (project root)** — ownership follows **bounded contexts**, not transient discussion topics:
-  - **Single context:** `GLOSSARY.md` at the repo root and `docs/adr/` (or an existing `doc/` equivalent) for ADRs.
-  - **Multi-context** (clearly separated context subtrees or monorepo packages): `CONTEXT-MAP.md` at the repo root, `docs/adr/` for system-wide / cross-context ADRs, and each bounded context's `GLOSSARY.md` and `adr/` co-located in its source subtree (e.g. `src/<context>/GLOSSARY.md` and `src/<context>/adr/`).
-- **Non-project / multi-topic directory** (not a project root): all docs for one topic live under one topic-named base directory `B`: `B/GLOSSARY.md` and `B/adr/`.
+- **Code repository (project root)** — all persistent docs under `docs/`, fractally at every level; ownership follows **bounded contexts**, not transient discussion topics:
+  - **Single-context monolith:** `docs/GLOSSARY.md` + `docs/adr/`.
+  - **Multi-context monolith:** `docs/GLOSSARY-MAP.md` + one `docs/domains/<ctx>.md` per bounded context (file named by the context slug, e.g. `docs/domains/ordering.md`) + `docs/adr/` — a single ADR directory for the whole body.
+  - **Monorepo** (`packages/`/`apps/` with per-package manifests): root `docs/GLOSSARY-MAP.md` + `docs/adr/` for the cross-package scope; each package `<pkg>/docs/GLOSSARY.md`, with `<pkg>/docs/adr/` for package-local ADRs when needed.
+- **Non-project / multi-topic directory** (not a project root): all docs for one topic live under one topic-named base directory `B`: `B/GLOSSARY.md` and `B/adr/`. Declarations never apply here.
+
+Repo form: context subtrees or modules inside one product → multi-context monolith; per-package manifests under `packages/` or `apps/` → Monorepo; unsure → fold into the location question.
 
 Create each file and ADR directory lazily, only on its first actual write.
 
+Legacy names are homes, not errors: `CONTEXT-MAP.md` is the old name of `GLOSSARY-MAP.md`; facade-style sites (root-level `GLOSSARY.md`, context glossaries co-located in source subtrees) and any other established layout are existing homes — follow them where they live, continuing their numbering, naming, and filename style. The `docs/` rows above are greenfield defaults only.
+
 ## Settling locations
 
-Ask before the first write for an unsettled scope, using a standard question block as the first block of the round. Put discovered facts (existing homes, repo/context structure) in its Background.
+Before the first write for a scope, run it through this matrix. When a question block is needed, it is the first block of the round, with discovered facts (existing homes, repo/context structure) in its Background. A location the user explicitly names settles that scope at once; naming for one scope never covers another.
 
-Locations the user explicitly names (directories or full paths) settle that scope at once with no question asked; naming for one scope never covers another.
+| Situation | Behavior |
+| --- | --- |
+| Declared — a path/structure-level match in `AGENTS.md`/`CLAUDE.md` | Settle at the declared location automatically, no question. |
+| Undeclared + exactly one unambiguous covering home | Follow it: one-line announcement, no question, no declaration written. |
+| Undeclared + no home | Ask once, recommending the `docs/` row matching the repo's form; a path the user explicitly names also settles. A settling here triggers a declaration write (see Declaration writes). |
+| Competing homes, coverage unclear, or declaration contradicting the home on disk | Question block; recommend following what exists; present the contradiction honestly. |
+
+Declaration detection scans **both** `AGENTS.md` and `CLAUDE.md` for path/structure-level matches — `docs/GLOSSARY.md`, `docs/adr/`, `GLOSSARY-MAP.md`, `domains/`, and equivalents. Abstract mentions ("keep docs in `docs/`") do not count. Detection stays deliberately wider than the declaration templates: a handwritten declaration in any wording counts.
+
+Following an existing home never writes a declaration: the structure is already on disk; you are following the repo owner's earlier decision, not settling now; the structure itself is the single source of truth, and a second written one only drifts.
+
+Half-covered repos (e.g. a glossary home but no ADR home): each unformed home type runs its own matrix cell; when one settles, the declaration records the final location of both home types via the single-slot template.
 
 ### Building the recommendation
 
@@ -22,18 +38,21 @@ Judge structurally from the directory itself — never from ambient `git status`
 A home's scope is the tree it anchors:
 - A home inside a topic-named directory covers only that topic.
 - A single-context project root home covers every feature and subsystem of that project, same-named modules included.
-- A `CONTEXT-MAP.md` covers the contexts it maps; each context's glossary/ADR home covers all work inside that bounded context.
+- A `GLOSSARY-MAP.md` covers the contexts it maps; each context's glossary/ADR home covers all work inside that bounded context.
 - Words appearing inside a home never widen its scope.
 
 Recommend based on what exists:
 
-- **Existing home covering the current scope** — an existing `GLOSSARY.md`, `CONTEXT-MAP.md`, or legacy `CONTEXT.md`, and/or an existing ADR directory (`docs/adr`, `adr`, `doc/adr`, `decisions`, or context-local `src/<context>/adr/` / `src/<context>/docs/adr/`, case/plural variants holding ADR-shaped files): recommend following each where it lives, continuing its numbering, naming, and filename style (keeping glossary and ADR directory in their own homes when already separate).
-- **No home, code repository (project root):** recommend the single-context or multi-context layout above. For single context, include consolidating both under `docs/` (`docs/GLOSSARY.md` + `docs/adr/`) as an option, plus the open option.
-- **Existing home not covering the topic (non-project multi-topic directory):** recommend a sibling topic-named subdirectory `B` (`B/GLOSSARY.md` + `B/adr/`), keeping the existing home among the options.
-- **Bare topic folder (not a project root):** recommend a topic-named subdirectory `B` (`B/GLOSSARY.md` + `B/adr/`).
+- **Existing home covering the current scope** — an existing `GLOSSARY.md`, `GLOSSARY-MAP.md`, or legacy `CONTEXT-MAP.md`/`CONTEXT.md`, and/or an existing ADR directory (`docs/adr`, `adr`, `doc/adr`, `decisions`, context-local `src/<context>/adr/` / `src/<context>/docs/adr/`, package-local `<pkg>/docs/adr/`, case/plural variants holding ADR-shaped files): recommend following each where it lives (keeping glossary and ADR directory in their own homes when already separate).
+- **No home, code repository (project root):** recommend the `docs/` row matching the repo's form, plus the open option.
+- **Non-project directory (bare or with homes not covering this topic):** recommend a topic-named subdirectory `B` (`B/GLOSSARY.md` + `B/adr/`), keeping any existing unrelated home among the options.
+
+## Declaration writes (load on demand)
+
+When an ask-once settling creates a new home in a code repository (no prior declaration, no prior home), read [declaration-templates.md](./declaration-templates.md) before writing the declaration at the start of the next turn. Report the write in one line.
 
 ## Scope continuity, reopening, and redirects
 
-- In a code repository, do not split one bounded context across multiple glossaries for a new feature or topic — reuse that context's settled `GLOSSARY.md` and ADR directory.
+- In a code repository, do not split one bounded context across multiple glossaries for a new feature or topic — reuse that context's settled glossary (`GLOSSARY.md` or `docs/domains/<ctx>.md`) and ADR directory.
 - Reopen the location question only when entering an unsettled bounded context or a new topic in a non-project directory (when in doubt, reopen: one extra block costs less than a silent wrong write), leaving previous scopes' files where they are.
 - Within the same scope, a user redirect sends later writes to the new location; offer to move what was already written.
