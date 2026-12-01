@@ -9,13 +9,22 @@
 ```text
 .
 ├── skills/<skill-name>/   # 已升格 skill：SKILL.md + 可选 references/、scripts/、tests/（测试夹具，不属于运行结构）
-├── drafts/<skill-name>/   # 开发中 skill：_dev/、_sources/ 入库（升格证据），升格时整目录丢弃
+├── drafts/<skill-name>/   # 开发中 skill：升格时，整目录移入 skills/。只有skill自身内容，相关的文档和参考放在docs/、specs/、.scratch/ 中
+├── docs/                  # 持久化文档：可选 GLOSSARY.md、GLOSSARY-MAP.md、domains/、adr/、research/
+├── specs/                 # 阶段性文档：多个spec文件夹 <id>-<type>-<slug>/，每个spec文件夹有 spec.md、tickets/，可选research/
+├── .scratch/              # 临时性文档：可选 research/。不被git追踪，随便放什么
 ├── .claude/
 │   ├── settings.json
 │   └── skills/            # 本地 junction 链接（gitignored），由 scripts/link-skill.mjs 管理
 ├── scripts/               # link-skill.mjs：把 .claude/skills/<skill> 指向 worktree 或 main
 └── CHANGELOG.md           # 仓库内唯一持久摘要
 ```
+
+所有 `*/research/` 文件夹均为外部只读参考材料，不代表本项目的架构、规范、约束。
+
+当每个spec文件夹的对应分支合并到main后，即可删除，如果要回溯需在git历史中检索。
+
+<id>-<type>-<slug>：<id>用三位数，<type>从 [feat | fix | refactor | chore] 中选择，<slug>用动词开头的kebab-case。
 
 ## 开发流程
 
