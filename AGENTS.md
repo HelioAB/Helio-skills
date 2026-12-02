@@ -10,7 +10,7 @@
 .
 ├── skills/<skill-name>/   # 已升格 skill：SKILL.md + 可选 references/、scripts/、tests/（测试夹具，不属于运行结构）
 ├── drafts/<skill-name>/   # 开发中 skill：升格时，整目录移入 skills/。只有skill自身内容，相关的文档和参考放在docs/、specs/、.scratch/ 中
-├── docs/                  # 持久化文档：可选 GLOSSARY.md、GLOSSARY-MAP.md、domains/、adr/、research/
+├── docs/                  # 持久化文档（多上下文单体）：GLOSSARY-MAP.md（上下文索引）、adr/（全局 ADR）、domains/<skill>/GLOSSARY.md 与 domains/<skill>/adr/（各 skill 局部术语表与局部 ADR）、可选 research/
 ├── specs/                 # 阶段性文档：多个spec文件夹 <id>-<type>-<slug>/，每个spec文件夹有 spec.md、tickets/，可选research/
 ├── .scratch/              # 临时性文档：可选 research/。不被git追踪，随便放什么
 ├── .claude/
@@ -26,7 +26,7 @@
 
 当每个spec文件夹的对应分支合并到main后，即可删除，如果要回溯需在git历史中检索。
 
-<id>-<type>-<slug>：<id>用三位数，<type>从 [feat | fix | refactor | chore] 中选择，<slug>用动词开头的kebab-case。
+<id>-<type>-<slug>：<id>用 `YYYYMMDD`（创建日期，按时间排序且避免多分支并行撞号），<type>从 [feat | fix | refactor | chore] 中选择，<slug>用动词开头的kebab-case。
 
 ## 开发流程
 
