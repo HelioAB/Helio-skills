@@ -3,8 +3,10 @@
 ## Contexts
 
 - [skill-craft](./domains/skill-craft/GLOSSARY.md): 基于 Agent Skills 开放规范完成个人 skill 开发、改进与只读审查的元技能。
+- [to-spec](./domains/to-spec/GLOSSARY.md): 将已收敛的讨论或自足文档综合为本地阶段性规格文档（Spec）的纯转换技能
 
 ## Relationships
 
 - **grill-x → skill-craft**: `grill-x` 负责上游需求澄清与决策收敛；`skill-craft` 承接已澄清的输入，负责 skill 工程化编写、改进与审查。
 - **skill-craft → session-log**: `skill-craft` 负责静态检查与规范审查，不含自动化评测框架；真实运行后的会话回放与行为复盘交由 `session-log` 处理。
+- **grill-x → to-spec**: `grill-x` 在访谈中收敛决策并将持久术语与决策落入 GLOSSARY/ADR；`to-spec` 读取已收敛上下文与持久文档，只读消费并产出本地 `spec.md`
