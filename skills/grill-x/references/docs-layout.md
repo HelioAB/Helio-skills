@@ -4,15 +4,15 @@
 
 - **Code repository (project root)** — all persistent docs under `docs/`, fractally at every level; ownership follows **bounded contexts**, not transient discussion topics:
   - **Single-context monolith:** `docs/GLOSSARY.md` + `docs/adr/`.
-  - **Multi-context monolith:** `docs/GLOSSARY-MAP.md` + one `docs/domains/<ctx>.md` per bounded context (file named by the context slug, e.g. `docs/domains/ordering.md`) + `docs/adr/` — a single ADR directory for the whole body.
+  - **Multi-context monolith:** `docs/GLOSSARY-MAP.md` + `docs/adr/` for global/cross-context ADRs + one mirrored directory `docs/domains/<ctx>/` per bounded context (named by the context slug, e.g. `docs/domains/ordering/`), containing `docs/domains/<ctx>/GLOSSARY.md` (context glossary) and `docs/domains/<ctx>/adr/` (context-local ADRs, independently numbered and routed by blast radius).
   - **Monorepo** (`packages/`/`apps/` with per-package manifests): root `docs/GLOSSARY-MAP.md` + `docs/adr/` for the cross-package scope; each package `<pkg>/docs/GLOSSARY.md`, with `<pkg>/docs/adr/` for package-local ADRs when needed.
 - **Non-project / multi-topic directory** (not a project root): all docs for one topic live under one topic-named base directory `B`: `B/GLOSSARY.md` and `B/adr/`. Declarations never apply here.
 
-Repo form: context subtrees or modules inside one product → multi-context monolith; per-package manifests under `packages/` or `apps/` → Monorepo; unsure → fold into the location question.
+Repo form: context subtrees or modules inside one product — as well as skill/plugin collection repos whose individual units must stay clean of development-time docs (logical colocation under `docs/domains/<name>/`) → multi-context monolith; per-package manifests under `packages/` or `apps/` → Monorepo; unsure → fold into the location question.
 
 Create each file and ADR directory lazily, only on its first actual write.
 
-Legacy names are homes, not errors: `CONTEXT-MAP.md` is the old name of `GLOSSARY-MAP.md`; facade-style sites (root-level `GLOSSARY.md`, context glossaries co-located in source subtrees) and any other established layout are existing homes — follow them where they live, continuing their numbering, naming, and filename style. The `docs/` rows above are greenfield defaults only.
+Legacy names are homes, not errors: `CONTEXT-MAP.md` is the old name of `GLOSSARY-MAP.md`; the flat `docs/domains/<ctx>.md` layout (with a single `docs/adr/`), facade-style sites (root-level `GLOSSARY.md`, context glossaries co-located in source subtrees), and any other established layout are existing homes — follow them where they live, continuing their numbering, naming, and filename style. The `docs/` rows above are greenfield defaults only.
 
 ## Settling locations
 
@@ -43,7 +43,7 @@ A home's scope is the tree it anchors:
 
 Recommend based on what exists:
 
-- **Existing home covering the current scope** — an existing `GLOSSARY.md`, `GLOSSARY-MAP.md`, or legacy `CONTEXT-MAP.md`/`CONTEXT.md`, and/or an existing ADR directory (`docs/adr`, `adr`, `doc/adr`, `decisions`, context-local `src/<context>/adr/` / `src/<context>/docs/adr/`, package-local `<pkg>/docs/adr/`, case/plural variants holding ADR-shaped files): recommend following each where it lives (keeping glossary and ADR directory in their own homes when already separate).
+- **Existing home covering the current scope** — an existing `GLOSSARY.md`, `GLOSSARY-MAP.md`, or legacy `CONTEXT-MAP.md`/`CONTEXT.md`, and/or an existing ADR directory (`docs/adr`, `adr`, `doc/adr`, `decisions`, context-local `docs/domains/<ctx>/adr/` / `src/<context>/adr/` / `src/<context>/docs/adr/`, package-local `<pkg>/docs/adr/`, case/plural variants holding ADR-shaped files): recommend following each where it lives (keeping glossary and ADR directory in their own homes when already separate).
 - **No home, code repository (project root):** recommend the `docs/` row matching the repo's form, plus the open option.
 - **Non-project directory (bare or with homes not covering this topic):** recommend a topic-named subdirectory `B` (`B/GLOSSARY.md` + `B/adr/`), keeping any existing unrelated home among the options.
 
@@ -53,6 +53,6 @@ When an ask-once settling creates a new home in a code repository (no prior decl
 
 ## Scope continuity, reopening, and redirects
 
-- In a code repository, do not split one bounded context across multiple glossaries for a new feature or topic — reuse that context's settled glossary (`GLOSSARY.md` or `docs/domains/<ctx>.md`) and ADR directory.
+- In a code repository, do not split one bounded context across multiple glossaries for a new feature or topic — reuse that context's settled glossary (`GLOSSARY.md` or `docs/domains/<ctx>/GLOSSARY.md`) and ADR directory (e.g. `docs/domains/<ctx>/adr/` or the settled legacy home).
 - Reopen the location question only when entering an unsettled bounded context or a new topic in a non-project directory (when in doubt, reopen: one extra block costs less than a silent wrong write), leaving previous scopes' files where they are.
 - Within the same scope, a user redirect sends later writes to the new location; offer to move what was already written.

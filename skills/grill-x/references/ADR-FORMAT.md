@@ -6,9 +6,9 @@ Write ADRs into the settled ADR directory using sequential numbering (`0001-slug
 
 Route by blast radius across the settled ADR directories:
 - **System ADR directory** (default `docs/adr/`): architectural shape, cross-context integration patterns, cross-context data ownership, and repo-wide technology or compliance constraints.
-- **Package ADR directory** (Monorepo only, `<pkg>/docs/adr/`): decisions whose trade-offs and blast radius stay inside that single bounded context.
+- **Context / Package ADR directory** (multi-context monolith: `docs/domains/<ctx>/adr/`; Monorepo: `<pkg>/docs/adr/`): decisions whose trade-offs and blast radius stay inside that single bounded context.
 
-A multi-context monolith keeps a single ADR directory (`docs/adr/`) for system-wide and context-internal decisions alike; package-level routing exists only in the Monorepo layout — or wherever legacy homes already hold several ADR directories, which you follow as found.
+A single-context monolith uses a single `docs/adr/` directory. Both multi-context monoliths and Monorepos route by blast radius between the global `docs/adr/` and context/package-local ADR directories by default — while legacy repos with an established single `docs/adr/` (or other existing ADR directories) are followed as found.
 
 ## Template
 
@@ -24,7 +24,7 @@ That's it. An ADR can be a single paragraph. The value is in recording *that* a 
 
 Only include these when they add genuine value. Most ADRs won't need them.
 
-- **Status** frontmatter (`proposed | accepted | deprecated | superseded by ADR-NNNN`; prefix the relative path for cross-directory references when multiple ADR directories are settled, e.g. `superseded by packages/auth/docs/adr/0003-slug.md`): useful when decisions are revisited
+- **Status** frontmatter (`proposed | accepted | deprecated | superseded by ADR-NNNN`; prefix the relative path for cross-directory references when multiple ADR directories are settled, e.g. `superseded by docs/domains/ordering/adr/0003-slug.md` or `superseded by packages/auth/docs/adr/0003-slug.md`): useful when decisions are revisited
 - **Considered Options**: only when the rejected alternatives are worth remembering
 - **Consequences**: only when non-obvious downstream effects need to be called out
 

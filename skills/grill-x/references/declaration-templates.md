@@ -13,7 +13,7 @@ Applies only when an ask-once settling creates a new home in a code repository (
 ## English set
 
 - Single context: `Persistent docs: glossary in docs/GLOSSARY.md, ADRs in docs/adr/.`
-- Multi-context monolith: `Persistent docs: docs/GLOSSARY-MAP.md indexes the contexts, one glossary per context in docs/domains/, ADRs in docs/adr/.`
+- Multi-context monolith: `Persistent docs: docs/GLOSSARY-MAP.md indexes the contexts, docs/adr/ for global/cross-context ADRs, and per-context docs/domains/<ctx>/GLOSSARY.md + docs/domains/<ctx>/adr/.`
 - Monorepo: `Persistent docs: root docs/GLOSSARY-MAP.md + docs/adr/ for cross-package scope; per package <pkg>/docs/GLOSSARY.md, package-local ADRs in <pkg>/docs/adr/ when needed.`
 
 Tree entries (merge into existing directory tree, docs-related lines only):
@@ -27,7 +27,7 @@ docs/            # GLOSSARY.md (glossary), adr/ (ADRs)
 Multi-context monolith:
 
 ```text
-docs/            # GLOSSARY-MAP.md (context index), domains/<ctx>.md (per-context glossaries), adr/ (ADRs)
+docs/            # GLOSSARY-MAP.md (context index), adr/ (global ADRs), domains/<ctx>/GLOSSARY.md & domains/<ctx>/adr/ (per-context glossaries & local ADRs)
 ```
 
 Monorepo:
@@ -40,7 +40,7 @@ packages/<pkg>/docs/       # GLOSSARY.md (package glossary), adr/ (package-local
 ## 中文套
 
 - 单上下文：`持久文档：docs/GLOSSARY.md（术语表）+ docs/adr/（ADR）。`
-- 多上下文单体：`持久文档：docs/GLOSSARY-MAP.md（上下文索引）+ docs/domains/<ctx>.md（各上下文术语表）+ docs/adr/（ADR）。`
+- 多上下文单体：`持久文档：docs/GLOSSARY-MAP.md（上下文索引）+ docs/adr/（全局 ADR）+ docs/domains/<ctx>/GLOSSARY.md 与 docs/domains/<ctx>/adr/（各上下文术语表与局部 ADR）。`
 - Monorepo：`持久文档：根 docs/GLOSSARY-MAP.md + docs/adr/ 管跨包；各包 <pkg>/docs/GLOSSARY.md，包内 ADR 需要时用 <pkg>/docs/adr/。`
 
 树注记（并入既有目录树，仅动 docs 相关行）：
@@ -54,7 +54,7 @@ docs/            # GLOSSARY.md（术语表）、adr/（ADR）
 多上下文单体：
 
 ```text
-docs/            # GLOSSARY-MAP.md（上下文索引）、domains/<ctx>.md（各上下文术语表）、adr/（ADR）
+docs/            # GLOSSARY-MAP.md（上下文索引）、adr/（全局 ADR）、domains/<ctx>/GLOSSARY.md 与 domains/<ctx>/adr/（各上下文术语表与局部 ADR）
 ```
 
 Monorepo：

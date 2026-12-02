@@ -22,5 +22,5 @@ When the user states how something works, check whether the code agrees. If you 
 
 ## Writing formats (load on demand)
 
-- **Glossary & glossary map:** before the first write to `GLOSSARY.md`, `GLOSSARY-MAP.md` (or legacy `CONTEXT-MAP.md`), or any `docs/domains/<ctx>.md`, read [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md).
+- **Glossary & glossary map:** before the first write to `GLOSSARY.md`, `GLOSSARY-MAP.md` (or legacy `CONTEXT-MAP.md`), or any `docs/domains/<ctx>/GLOSSARY.md` (or legacy flat `docs/domains/<ctx>.md`), read [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md).
 - **ADRs (fast-filter, then offer):** offer an ADR only when a settled decision is **hard to reverse**, **surprising without context**, and **the result of a real trade-off** — if any criterion is missing, skip it. Before offering or writing a qualifying ADR, read [ADR-FORMAT.md](./ADR-FORMAT.md).

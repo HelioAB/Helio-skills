@@ -33,16 +33,16 @@ _Avoid_: Client, buyer, account
 
 ## GLOSSARY-MAP.md (multi-context repos)
 
-Lists each bounded context, a relative link to that context's glossary, and how contexts relate. In a multi-context monolith each context's glossary is a `docs/domains/<ctx>.md` file, structured exactly like the `GLOSSARY.md` template above:
+Lists each bounded context, a relative link to that context's glossary, and how contexts relate. In a multi-context monolith each context's glossary is a `docs/domains/<ctx>/GLOSSARY.md` file, structured exactly like the `GLOSSARY.md` template above:
 
 ```md
 # Glossary Map
 
 ## Contexts
 
-- [Ordering](./domains/ordering.md): receives and tracks customer orders
-- [Billing](./domains/billing.md): generates invoices and processes payments
-- [Fulfillment](./domains/fulfillment.md): manages warehouse picking and shipping
+- [Ordering](./domains/ordering/GLOSSARY.md): receives and tracks customer orders
+- [Billing](./domains/billing/GLOSSARY.md): generates invoices and processes payments
+- [Fulfillment](./domains/fulfillment/GLOSSARY.md): manages warehouse picking and shipping
 
 ## Relationships
 
