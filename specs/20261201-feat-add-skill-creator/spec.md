@@ -5,9 +5,9 @@
 - **状态**: 待实现（设计共识已确认）
 - **关联持久文档**:
   - [GLOSSARY-MAP.md](../../docs/GLOSSARY-MAP.md)
-  - [skill-craft 领域词汇表](../../docs/domains/skill-craft.md)
-  - [ADR-0001: 将 skill-craft 限定为 Create/Refine/Review 三合一边界](../../docs/adr/0001-skill-craft-scope-boundary.md)
-  - [ADR-0002: 以纯 Open Spec 为唯一规范基准](../../docs/adr/0002-strict-open-spec-baseline.md)
+  - [skill-craft 领域词汇表](../../docs/domains/skill-craft/GLOSSARY.md)
+  - [ADR-0001: 将 skill-craft 限定为 Create/Refine/Review 三合一边界](../../docs/domains/skill-craft/adr/0001-skill-craft-scope-boundary.md)
+  - [ADR-0002: 以纯 Open Spec 为唯一规范基准](../../docs/domains/skill-craft/adr/0002-strict-open-spec-baseline.md)
 - **只读参考调研**: [skill-authoring-and-review-principles.md](./research/skill-authoring-and-review-principles.md)
 
 ---

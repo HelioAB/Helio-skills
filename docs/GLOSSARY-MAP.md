@@ -2,7 +2,7 @@
 
 ## Contexts
 
-- [skill-craft](./domains/skill-craft.md): 基于 Agent Skills 开放规范完成个人 skill 开发、改进与只读审查的元技能。
+- [skill-craft](./domains/skill-craft/GLOSSARY.md): 基于 Agent Skills 开放规范完成个人 skill 开发、改进与只读审查的元技能。
 
 ## Relationships
 
