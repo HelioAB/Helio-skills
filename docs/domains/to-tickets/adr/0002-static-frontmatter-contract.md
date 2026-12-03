@@ -1,0 +1,3 @@
+# Keep ticket frontmatter strictly static with opt-in Entry File extensions
+
+Default ticket frontmatter contains only static contract fields (`id`, `title`, and `depends_on`), deliberately omitting runtime state (`status`) and workflow-specific fields (`branch`). Writing `status` into git-tracked Markdown causes stale state when downstream flows track progress externally and causes merge conflicts or false locking across parallel worktrees, while hardcoding `branch` couples planning artifacts to one branching model. Projects whose local workflow genuinely wants extra frontmatter fields (including `status` or `branch`) can opt in by explicitly declaring them in their repository Entry File (`AGENTS.md` or `CLAUDE.md`).
