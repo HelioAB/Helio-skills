@@ -1,6 +1,6 @@
 ---
 name: to-spec
-description: Synthesize a converged discussion or self-contained source document(s) into a local task specification (spec.md) after pre-flight redundancy/prior-rejection checks, decision-gap validation, and a single verification-boundary confirmation. Use ONLY when the user explicitly invokes /to-spec by name; never auto-invoke mid-discussion or from natural language alone.
+description: Synthesize a converged discussion or self-contained source document(s) into a local task specification (spec.md) after pre-flight redundancy/prior-rejection checks, decision-gap validation, and a single verification-boundary confirmation. Use ONLY when the user explicitly invokes to-spec by name (for example $to-spec in Codex CLI); never auto-invoke mid-discussion or from natural language alone.
 disable-model-invocation: true
 ---
 
@@ -15,7 +15,7 @@ Execute these steps in strict order without introducing multi-round interviews.
 ### 1. Context & Repository Discovery
 
 - **Input modes**:
-  - *In-session*: use the current conversation context (for example, immediately after `/grill-x` or a design discussion).
+  - *In-session*: use the current conversation context (for example, immediately after `grill-x` or a design discussion).
   - *Cross-session*: read all user-provided self-contained source documents (interview notes, research notes, design memos) in full.
 - **Repository discovery**:
   - Read `AGENTS.md` (if present) for repository conventions, spec destination rules, and any explicit frontmatter schema.
@@ -38,7 +38,7 @@ Applies identically to both in-session and cross-session modes.
 
 Check whether any critical decision needed to produce a complete, unambiguous spec is still unsettled (scope boundaries, external behavior, or architectural/interface contracts). Do not treat minor implementation details that can be settled during implementation, the **Verification Boundary**, or an unspecified destination path as decision gaps — the latter two are handled in Step 4.
 
-**If any Decision Gap exists, stop immediately.** List every gap clearly (what is undecided and why it blocks the spec) and end your turn. Do not start an interview, offer design questionnaires, or invent answers; ask the user to resolve the gaps first (for example, via `/grill-x` or by updating the source documents) and re-invoke `/to-spec`.
+**If any Decision Gap exists, stop immediately.** List every gap clearly (what is undecided and why it blocks the spec) and end your turn. Do not start an interview, offer design questionnaires, or invent answers; ask the user to resolve the gaps first (for example, via `grill-x` or by updating the source documents) and re-invoke `to-spec`.
 
 ### 4. Single Confirmation Gate
 
@@ -48,7 +48,7 @@ Combine every pre-write confirmation into **one single message** and wait for th
    - *Executable code changes*: propose the testing seams. Prefer existing seams over new ones, choose the highest seam possible, and use the fewest seams needed (ideal: 1). Focus on verifying external behavior rather than implementation details.
    - *Non-code changes* (pure Markdown skills, specification/policy docs, configuration changes): do not invent artificial unit-test seams. Propose the verification method, core evaluation/walkthrough scenarios, static checks (if applicable), and acceptance boundaries.
 2. **Destination Path** — resolve in strict priority order and always state the path in this message:
-   1. Explicit path passed in the `/to-spec` invocation arguments.
+1. Explicit path passed in the `to-spec` invocation arguments.
    2. Path convention specified in the target repository's `AGENTS.md`.
    3. Neither specifies a path: propose a concrete destination path so the user confirms both Verification Boundary and destination together.
 3. **Overwrite Guard**: if the resolved destination file already exists, explicitly state this in the same confirmation message and ask for confirmation before overwriting. Never overwrite silently.
@@ -61,7 +61,7 @@ After the user confirms, write `spec.md` to the confirmed path (creating parent 
 - **Grounding**: use the repository's domain glossary vocabulary consistently throughout, and respect all applicable ADRs.
 - **Format**: write clean GitHub Flavored Markdown starting with `# <Title>` followed by section headings, ready to publish verbatim as an issue body if desired.
   - Default to **no YAML frontmatter**, and never simulate labels, status tags, or multi-person comment threads in the body.
-  - Include YAML frontmatter **only** when the target repository's `AGENTS.md` or the current `/to-spec` invocation arguments explicitly define a frontmatter schema; follow that schema verbatim.
+  - Include YAML frontmatter **only** when the target repository's `AGENTS.md` or the current `to-spec` invocation arguments explicitly define a frontmatter schema; follow that schema verbatim.
 - **Paths & code in `Implementation Decisions`**: omit volatile internal file paths and implementation code snippets by default, as they go stale quickly under refactoring. Exactly two exceptions are allowed:
   1. *Prototype snippets*: if a prototype produced a decision-dense snippet (state machine, reducer, schema, type shape) that encodes a decision more precisely than prose, inline only the trimmed decision-bearing parts and briefly note that it came from a prototype.
   2. *Contract Anchor Paths*: concrete file paths that are themselves part of the change contract (such as a targeted spec/policy doc, config file, or specific skill file being created or modified).
@@ -118,7 +118,7 @@ Omit the HTML instructional comments from the generated `spec.md`.
 
 ### 6. Read-Only Persistent Doc Reminder
 
-Persistent documents (`GLOSSARY.md`, `GLOSSARY-MAP.md`, and `ADR` files) are **strictly read-only** during `/to-spec`. Never create or edit them.
+Persistent documents (`GLOSSARY.md`, `GLOSSARY-MAP.md`, and `ADR` files) are **strictly read-only** during `to-spec`. Never create or edit them.
 
 After writing `spec.md`:
 1. Confirm the written file path.

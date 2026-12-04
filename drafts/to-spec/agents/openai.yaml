@@ -1,0 +1,3 @@
+# Codex invocation policy: block implicit invocation; explicit $to-spec still works.
+policy:
+  allow_implicit_invocation: false
