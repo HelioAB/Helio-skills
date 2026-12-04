@@ -27,8 +27,9 @@ skills/**/_sources/
 # session-log export 的默认输出目录（可由源日志重新生成）
 session-logs/
 
-# TODO
-TODO.md
-
 # 草稿文件
 .scratch/
+
+# 当前 worktree 挂载的单 Spec Junction（指向 meta/specs 孤儿分支中的目录）
+.spec
+.spec/
