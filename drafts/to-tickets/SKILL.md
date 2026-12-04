@@ -28,7 +28,12 @@ Identify **Prefactoring** opportunities — behavior-preserving preparatory clea
 
 ### 2. Draft slices and the dependency graph
 
-**Vertical Slices by default.** Each **Ticket** delivers one narrow, complete, end-to-end verifiable increment across every layer or artifact the behavior touches, sized for a single agent with a fresh context window and demoable or verifiable on its own. Match the repository's real shape — schema to UI in a web app, argument parsing to output in a CLI, public API to tests in a library, file content to validation in a scripts/docs/skill repo — never a fixed horizontal layer list.
+**Vertical Slices by default:**
+
+- **Narrow, complete, end-to-end:** cut across every layer or artifact the behavior actually touches — never a horizontal single-layer change.
+- **Match the repo's real shape:** schema to UI in a web app, argument parsing to output in a CLI, public API to tests in a library, file content to validation in a scripts/docs/skill repo.
+- **Self-contained & right-sized:** demoable or verifiable on its own, sized for a single agent with a fresh context window.
+- **Anti-staleness:** describe behavior and verifiable acceptance criteria from the user's or caller's perspective — no layer-by-layer implementation list, stale-prone file paths, or code snippets. *Exception:* when a prototype encodes a decision more precisely than prose (a state machine, reducer, schema, or type shape), inline only that trimmed decision fragment and briefly note it came from a prototype.
 
 **Wide Refactor exception (Expand–Contract).** For mechanical codebase-wide changes (e.g. renaming a shared symbol or public schema/column) where no single **Vertical Slice** can land green, sequence as **Expand–Contract**:
 
@@ -39,8 +44,6 @@ Identify **Prefactoring** opportunities — behavior-preserving preparatory clea
 If individual batches cannot stay green alone, keep the sequence, note in the body that batches integrate together before verification, and add one final integration-verification **Ticket** blocked by all batches (still do not encode a branching model or `branch` field).
 
 **Blocking Edges and Frontier.** Declare a **Blocking Edge** only where one **Ticket** genuinely gates another. **Tickets** with no blockers form the initial **Frontier** and can start in parallel.
-
-**Anti-staleness.** Describe end-to-end behavior and verifiable acceptance criteria from the user's or caller's perspective — never a layer-by-layer implementation list, stale-prone file paths, or code snippets. Exception: when a prototype encodes a decision more precisely than prose (a state machine, reducer, schema, or type shape), inline only that trimmed decision fragment and briefly note it came from a prototype.
 
 ### 3. Quiz the user before writing
 
@@ -77,10 +80,10 @@ If existing tickets show progress — checked acceptance items (`- [x]`) or a pr
 
 Verify the entire approved set before writing:
 
-- every `id` is unique and a quoted zero-padded two-digit string (`"01"`, `"02"`, …), ordered topologically (blockers first);
+- `id`s are unique and ordered topologically (blockers first);
 - every `depends_on` target exists (within the new set on overwrite, or existing ∪ new on append);
 - the dependency graph is a DAG (no cycles);
-- strictly one **Ticket** per file (never emit a single combined file).
+- every file conforms to the **Ticket file contract** below.
 
 If any check fails, do not write any file — report the issue and resolve it with the user first. Once all checks pass, write the files and report each written path on its own line.
 
@@ -88,7 +91,7 @@ If any check fails, do not write any file — report the issue and resolve it wi
 
 ### Naming and language
 
-- One file per **Ticket**: `<NN>-<slug>.md` (two-digit zero-padded number + kebab-case English slug, blockers first).
+- Strictly one file per **Ticket** (never a single combined file): `<NN>-<slug>.md` (two-digit zero-padded number matching `id` + kebab-case English slug).
 - Ticket titles and bodies follow the language of the current conversation or input spec.
 
 ### YAML frontmatter
@@ -101,7 +104,7 @@ depends_on: ["01"]
 ---
 ```
 
-- `id`: quoted two-digit zero-padded string (prevents YAML parsers from coercing to integer).
+- `id`: quoted two-digit zero-padded string (`"01"`, `"02"`, …) to prevent YAML parsers from coercing to integer.
 - `title`: short, readable summary.
 - `depends_on`: single source of truth for **Blocking Edges**; root **Tickets** must write `depends_on: []` explicitly (never omit).
 - Never add `status` or `branch` by default.
@@ -114,7 +117,7 @@ depends_on: ["01"]
 
 ## What to build
 
-End-to-end behavior from the user's or caller's perspective (no layer-by-layer list, no stale file paths or code snippets; trimmed prototype decision fragments excepted).
+End-to-end behavior from the user's or caller's perspective (following the anti-staleness rule above).
 
 ## References
 
