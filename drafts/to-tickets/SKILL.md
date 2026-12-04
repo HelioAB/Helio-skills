@@ -15,14 +15,14 @@ Accept exactly two inputs:
 1. the current conversation, or
 2. a local file path (plan or spec) — read its full contents yourself.
 
-- **Remote links / external issues:** decline and instruct the user to download or export the material to a local Markdown file first.
-- **Unsettled plan:** if the underlying plan is not settled yet, say so and stop. Do not run a requirements interview or draft a spec (`/grill-x` and `/to-spec` own that).
+- **Remote links / external issues:** explain the pure-local boundary, decline, and instruct the user to download or export the material to a local Markdown file first.
+- **Unsettled plan:** if the underlying plan is not settled yet — or if drafting surfaces a blocking ambiguity or contradiction that prevents defining slice boundaries or **Blocking Edges** — say so and stop. Do not run a requirements interview or draft a spec (`/grill-x` and `/to-spec` own that).
 
 ## Process
 
 ### 1. Explore the codebase and domain docs (as needed)
 
-Inside a code repository, when the conversation does not already cover the actual code state, read the relevant code, glossary, and ADRs first so **Tickets** use canonical terminology and respect settled architecture constraints.
+Inside a code repository, when the conversation does not already cover the actual code state, read the relevant code, project docs, glossary, and ADRs first so **Tickets** use canonical terminology and respect settled architecture constraints.
 
 Identify **Prefactoring** opportunities — behavior-preserving preparatory cleanup that makes subsequent slices smaller and safer — and place them at the front of the dependency chain.
 
@@ -40,7 +40,7 @@ If individual batches cannot stay green alone, keep the sequence, note in the bo
 
 **Blocking Edges and Frontier.** Declare a **Blocking Edge** only where one **Ticket** genuinely gates another. **Tickets** with no blockers form the initial **Frontier** and can start in parallel.
 
-**Anti-staleness.** Describe end-to-end behavior from the user's or caller's perspective — never a layer-by-layer implementation list, stale-prone file paths, or code snippets. Exception: when a prototype encodes a decision more precisely than prose (a state machine, reducer, schema, or type shape), inline only that trimmed decision fragment and briefly note it came from a prototype.
+**Anti-staleness.** Describe end-to-end behavior and verifiable acceptance criteria from the user's or caller's perspective — never a layer-by-layer implementation list, stale-prone file paths, or code snippets. Exception: when a prototype encodes a decision more precisely than prose (a state machine, reducer, schema, or type shape), inline only that trimmed decision fragment and briefly note it came from a prototype.
 
 ### 3. Quiz the user before writing
 
@@ -77,12 +77,12 @@ If existing tickets show progress — checked acceptance items (`- [x]`) or a pr
 
 Verify the entire approved set before writing:
 
-- every `id` is unique and a quoted two-digit string (`"01"`, `"02"`, …), ordered topologically (blockers first);
+- every `id` is unique and a quoted zero-padded two-digit string (`"01"`, `"02"`, …), ordered topologically (blockers first);
 - every `depends_on` target exists (within the new set on overwrite, or existing ∪ new on append);
 - the dependency graph is a DAG (no cycles);
-- one **Ticket** per file.
+- strictly one **Ticket** per file (never emit a single combined file).
 
-Write the files and report each written path in one line.
+If any check fails, do not write any file — report the issue and resolve it with the user first. Once all checks pass, write the files and report each written path on its own line.
 
 ## Ticket file contract
 
@@ -119,7 +119,7 @@ End-to-end behavior from the user's or caller's perspective (no layer-by-layer l
 ## References
 
 - [Spec](../spec.md)
-- [ADR-0001](../../docs/domains/<ctx>/adr/0001-example.md)
+- [ADR-0001](../../../docs/domains/<ctx>/adr/0001-example.md)
 
 ## Acceptance criteria
 
@@ -128,5 +128,5 @@ End-to-end behavior from the user's or caller's perspective (no layer-by-layer l
 ```
 
 - Fix H1 as `# <NN>: <Title>` so previews that hide frontmatter stay readable.
-- **References** is optional: include only when split from a local spec or constrained by specific ADRs/glossary, using lightweight relative links (no copied prose). Omit the section when drafting purely from conversation.
+- **References** is optional: include only when split from a local spec or constrained by specific ADRs/glossary, using lightweight relative links (no copied prose). Omit the section when drafting purely from conversation with no local reference docs.
 - Never put `Blocked by` or `Status` in the body.
