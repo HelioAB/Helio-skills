@@ -1,0 +1,1 @@
+Placeholder file inside a directory missing SKILL.md.

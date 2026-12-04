@@ -1,0 +1,4 @@
+interface:
+  display_name: "Root Entries Tiers"
+policy:
+  allow_implicit_invocation: false
