@@ -1,0 +1,32 @@
+name: Guard .specs on main
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  forbid-specs-dir:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ensure .specs/ is not present or introduced in PR targeting main
+        run: |
+          found=""
+          if git ls-tree -r --name-only HEAD -- .specs | grep -q .; then
+            found="head-tree"
+          fi
+          if git rev-parse --verify "origin/${{ github.base_ref }}" >/dev/null 2>&1; then
+            if git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- .specs | grep -q .; then
+              found="${found:+${found},}pr-diff"
+            fi
+          fi
+          if [ -n "$found" ]; then
+            echo "::error::Found .specs/ in PR targeting main ($found). Run 'node scripts/archive-spec.mjs' to archive and remove .specs/ before merging."
+            exit 1
+          fi
+          echo "OK: no .specs/ files detected."
