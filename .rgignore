@@ -1,3 +1,0 @@
-# 允许 ripgrep / Agent 检索当前 worktree 挂载的 .spec/（其在 .gitignore 中被忽略）
-!.spec
-!.spec/

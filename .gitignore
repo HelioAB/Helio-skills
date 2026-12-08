@@ -29,7 +29,3 @@ session-logs/
 
 # 草稿文件
 .scratch/
-
-# 当前 worktree 挂载的单 Spec Junction（指向 meta/specs 孤儿分支中的目录）
-.spec
-.spec/

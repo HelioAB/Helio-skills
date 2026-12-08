@@ -7,3 +7,13 @@ if [ "$(cat CLAUDE.md | tr -d '\r')" != "$expected" ]; then
   echo "pre-commit: CLAUDE.md is a fixed pointer to AGENTS.md. Edit AGENTS.md instead." >&2
   exit 1
 fi
+
+# >>> init-project:specs-pre-commit-guard >>>
+_specs_guard_branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+if [ "$_specs_guard_branch" = "main" ]; then
+  if git diff --cached --name-only --diff-filter=ACMR -- .specs | grep -q .; then
+    echo "pre-commit: refusing to commit .specs/ directly to main. Develop on a feature branch and run 'node scripts/archive-spec.mjs' before merging." >&2
+    exit 1
+  fi
+fi
+# <<< init-project:specs-pre-commit-guard <<<
