@@ -2,7 +2,7 @@
 name: skill-craft
 description: >-
   基于 Agent Skills Open Spec 执行个人 skill 的新建（create）、改进（refine）与只读审查（review）。
-  仅在用户显式调用 /skill-craft 时使用；不负责多轮需求澄清（交由 grill-x），不处理普通代码审查或常规文档编辑。
+  仅在用户显式按名调用 skill-craft（如 /skill-craft 或 $skill-craft）时使用；不负责多轮需求澄清（交由 grill-x），不处理普通代码审查或常规文档编辑。
 ---
 
 # skill-craft
@@ -17,14 +17,14 @@ description: >-
 
 ## 模式路由
 
-按用户输入意图路由至对应模式，并仅按需加载对应一层深度参考文档：
+按用户输入意图路由至对应模式（调用前缀随宿主而定，如 `/` 或 `$`），并仅按需加载对应一层深度参考文档：
 
 | 输入形态 | 路由目标 | 必读参考文档 |
 | :--- | :--- | :--- |
-| `/skill-craft review <path>` 或“审查/检查/体检 `<path>`” | **Review 模式**（只读） | [references/mode-review.md](references/mode-review.md)、[references/rubric.md](references/rubric.md) |
-| `/skill-craft refine <path> [要求]` 或“改进/重构/精简 `<path>`” | **Refine 模式** | [references/mode-refine.md](references/mode-refine.md)、[references/rubric.md](references/rubric.md) |
-| `/skill-craft create <目标/规格>` 或“新建/开发 `<skill>`” | **Create 模式** | [references/mode-create.md](references/mode-create.md)、[references/rubric.md](references/rubric.md) |
-| `/skill-craft <path>`（仅提供路径，无明确动作词） | 默认进入只读 **Review 模式** | 同 Review 模式 |
+| `review <path>` 或“审查/检查/体检 `<path>`” | **Review 模式**（只读） | [references/mode-review.md](references/mode-review.md)、[references/rubric.md](references/rubric.md) |
+| `refine <path> [要求]` 或“改进/重构/精简 `<path>`” | **Refine 模式** | [references/mode-refine.md](references/mode-refine.md)、[references/rubric.md](references/rubric.md) |
+| `create <目标/规格>` 或“新建/开发 `<skill>`” | **Create 模式** | [references/mode-create.md](references/mode-create.md)、[references/rubric.md](references/rubric.md) |
+| `<path>`（仅提供路径，无明确动作词） | 默认进入只读 **Review 模式** | 同 Review 模式 |
 
 ### 条件加载规则
 

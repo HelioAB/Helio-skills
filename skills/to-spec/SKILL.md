@@ -1,6 +1,6 @@
 ---
 name: to-spec
-description: Synthesize a converged discussion or self-contained source document(s) into a local task specification (spec.md) after pre-flight redundancy/prior-rejection checks, decision-gap validation, and a single verification-boundary confirmation. Use ONLY when the user explicitly invokes to-spec by name (for example $to-spec in Codex CLI); never auto-invoke mid-discussion or from natural language alone.
+description: Synthesize a converged discussion or self-contained source document(s) into a local task specification (spec.md) after pre-flight redundancy/prior-rejection checks, decision-gap validation, and a single verification-boundary confirmation. Use ONLY when the user explicitly invokes to-spec by name (e.g. /to-spec or $to-spec); never auto-invoke mid-discussion or from natural language alone.
 disable-model-invocation: true
 ---
 

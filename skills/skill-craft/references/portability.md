@@ -39,7 +39,7 @@
 
 | 目标 | 推荐表达方式 | 跨平台效果 |
 | :--- | :--- | :--- |
-| **纯 Open Spec（默认推荐）** | 仅在 `description` 文案中写明“仅在用户显式调用 `/<name>` 时使用”并写清排除边界 | 双端零扩展告警，依赖模型遵守描述约束 |
+| **纯 Open Spec（默认推荐）** | 仅在 `description` 文案中写明“仅在用户显式按名调用 `<name>`（如 `/<name>` 或 `$<name>`）时使用”并写清排除边界 | 双端零扩展告警，兼容多宿主前缀，依赖模型遵守描述约束 |
 | **强约束显式调用（Claude Code）** | 添加 `disable-model-invocation: true` | Claude Code 运行时硬拦截；静态检查归为 `Info` |
 | **强约束显式调用（Codex）** | 在 `agents/openai.yaml` 中设置 `policy.allow_implicit_invocation: false` | Codex 运行时硬拦截；静态检查对 `agents/` 归为 `Info` |
 

@@ -1,6 +1,7 @@
 ---
 name: grill-x
-description: Grill the user relentlessly about a plan, decision, or idea. The "docs" argument additionally turns resolved terms and decisions into a glossary (GLOSSARY.md) and ADRs. Use when the user explicitly invokes this skill by name (/grill-x or /grill-x docs).
+description: Grill the user relentlessly about a plan, decision, or idea. The "docs" argument additionally turns resolved terms and decisions into a glossary (GLOSSARY.md) and ADRs. Use ONLY when the user explicitly invokes grill-x by name (e.g. /grill-x, $grill-x, or with the "docs" argument).
+disable-model-invocation: true
 ---
 
 # Grill-X — personal edition
@@ -45,7 +46,7 @@ Rules:
 
 ## Docs mode
 
-Active only when invoked with "docs" (`/grill-x docs`) or when the user asks for docs, ADRs, or a glossary mid-session.
+Active only when invoked with the "docs" argument (e.g. `/grill-x docs` or `$grill-x docs`) or when the user asks for docs, ADRs, or a glossary mid-session.
 
 - **On activation:** read [references/domain-modeling.md](references/domain-modeling.md) and [references/docs-layout.md](references/docs-layout.md) and apply them for the rest of the session.
 - **Unsettled location:** before any write for an unsettled scope, run it through the location matrix in [references/docs-layout.md](references/docs-layout.md). If a location question is needed, make it the first block of the round; run held-back writes (and any new-home declaration) at the start of the next turn.

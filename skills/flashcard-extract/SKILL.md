@@ -1,6 +1,6 @@
 ---
 name: flashcard-extract
-description: 把多轮 AI 对话或既有 md 知识文档中的耐久知识提炼成 QA 与 Cloze 闪卡，经用户审阅后写入 Markdown 文件。当用户想把这次/本次对话、某篇文档或笔记做成闪卡、记忆卡、Q&A 卡片时使用。不负责 Anki 导出，也不解析 session transcript。
+description: 把多轮 AI 对话或既有 md 知识文档中的耐久知识提炼成 QA 与 Cloze 闪卡，经用户审阅后写入 Markdown 文件。仅在用户显式按名调用 flashcard-extract（如 /flashcard-extract 或 $flashcard-extract）时使用；不负责 Anki 导出，也不解析 session transcript。
 ---
 
 # 从对话或文档提炼闪卡

@@ -1,6 +1,6 @@
 ---
 name: to-tickets
-description: Break a local plan, local spec, or the current conversation into dependency-ordered local Markdown tickets (one file per ticket with static id/title/depends_on frontmatter). Pure local and self-contained. Use only when the user explicitly invokes this skill by name (/to-tickets).
+description: Break a local plan, local spec, or the current conversation into dependency-ordered local Markdown tickets (one file per ticket with static id/title/depends_on frontmatter). Pure local and self-contained. Use ONLY when the user explicitly invokes to-tickets by name (e.g. /to-tickets or $to-tickets).
 disable-model-invocation: true
 ---
 
@@ -16,7 +16,7 @@ Accept exactly two inputs:
 2. a local file path (plan or spec) — read its full contents yourself.
 
 - **Remote links / external issues:** explain the pure-local boundary, decline, and instruct the user to download or export the material to a local Markdown file first.
-- **Unsettled plan:** if the underlying plan is not settled yet — or if drafting surfaces a blocking ambiguity or contradiction that prevents defining slice boundaries or **Blocking Edges** — say so and stop. Do not run a requirements interview or draft a spec (`/grill-x` and `/to-spec` own that).
+- **Unsettled plan:** if the underlying plan is not settled yet — or if drafting surfaces a blocking ambiguity or contradiction that prevents defining slice boundaries or **Blocking Edges** — say so and stop. Do not run a requirements interview or draft a spec (`grill-x` and `to-spec` own that).
 
 ## Process
 

@@ -1,6 +1,6 @@
 ---
 name: session-log
-description: Parse any coding agent's recorded session log — session overview, readable dialogue, human prompts, tool-call table, token usage, stable five-view export bundle, single-entry JSON, regex search — and let a new session selectively consume an old session's history without importing it wholesale. Use when analyzing, evaluating, or searching a past coding-agent session (e.g. reviewing how a skill behaved in a test round), or when continuing an old session in a new one.
+description: Parse any coding agent's recorded session log — session overview, readable dialogue, human prompts, tool-call table, token usage, stable five-view export bundle, single-entry JSON, regex search — and let a new session selectively consume an old session's history without importing it wholesale. Use ONLY when the user explicitly invokes session-log by name (e.g. /session-log or $session-log).
 ---
 
 # session-log

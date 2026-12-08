@@ -19,7 +19,7 @@
 │   └── skills/            # 本地 junction 链接（gitignored），由 scripts/link-skill.mjs 管理
 ├── .agents/
 │   └── skills/            # 同上：与 .claude/skills 并列的本地链接目录
-├── scripts/               # link-skill.mjs：把 .claude/skills/、.agents/skills/ 中的 <skill> 指向 worktree 或 main
+├── scripts/               # link-skill.mjs（管理本地 skill 链接）、check-triggers.mjs（校验本仓库 skill 触发约定）
 └── CHANGELOG.md           # 仓库内唯一持久摘要
 ```
 
@@ -30,6 +30,14 @@
 <id>-<type>-<slug>：<id>用 `YYYYMMDD`（创建日期，按时间排序且避免多分支并行撞号），<type>从 [feat | fix | refactor | chore] 中选择，<slug>用动词开头的kebab-case。
 
 测试：处于draft状态或已升格状态的skill，都到其对应的 `tests/<skill-name>/` 下进行测试。
+
+## Skill 触发约定
+
+详见 [docs/adr/0002-multi-host-explicit-invocation-policy.md](docs/adr/0002-multi-host-explicit-invocation-policy.md)，本仓库内新开发或修改的所有 skill 均须遵守（由 `scripts/check-triggers.mjs` 与 `.githooks/pre-commit` 校验）：
+
+- **仅显式按名触发**：`description` 使用宿主无关的按名表述，并同时给出 `/<name>` 与 `$<name>` 示例（如 `Use ONLY when the user explicitly invokes <name> by name (e.g. /<name> or $<name>).` 或 `仅在用户显式按名调用 <name>（如 /<name> 或 $<name>）时使用。`），不得写死单一前缀。
+- **正文去前缀**：正文与参考文档中的跨 skill 引用统一使用无前缀名（如 `` `grill-x` ``），带参数的自调用示例采用宿主无关写法。
+- **分级双端硬拦截**：默认保持纯 Open Spec 零扩展；仅对高风险 skill（会劫持多轮交互、启动后台 agent 或直接写仓库文件）**成对**配置 `disable-model-invocation: true` 与 `agents/openai.yaml`（`policy.allow_implicit_invocation: false`），不得只配单端。
 
 ## 开发流程
 

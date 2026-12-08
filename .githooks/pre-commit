@@ -7,3 +7,6 @@ if [ "$(cat CLAUDE.md | tr -d '\r')" != "$expected" ]; then
   echo "pre-commit: CLAUDE.md is a fixed pointer to AGENTS.md. Edit AGENTS.md instead." >&2
   exit 1
 fi
+
+# Enforce repo-local multi-host explicit invocation conventions for skills/ and drafts/.
+node scripts/check-triggers.mjs || exit 1
