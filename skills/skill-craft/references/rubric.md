@@ -1,89 +1,89 @@
-# skill-craft 8 维度审查与设计量表（Rubric）
+# skill-craft 8-Dimension Review and Design Rubric
 
-## 目录
+## Table of Contents
 
-- [1. 静态检查与语义审查分工](#1-静态检查与语义审查分工)
-- [2. 四级严重级别定义](#2-四级严重级别定义)
-- [3. 8 个正交审查与设计维度](#3-8-个正交审查与设计维度)
-- [4. 收益门槛（拒绝为拆分而拆分）](#4-收益门槛拒绝为拆分而拆分)
-- [5. 克制原则](#5-克制原则)
+- [1. Static Check and Semantic Review Division](#1-static-check-and-semantic-review-division)
+- [2. Four-Tier Severity Definitions](#2-four-tier-severity-definitions)
+- [3. Eight Orthogonal Review and Design Dimensions](#3-eight-orthogonal-review-and-design-dimensions)
+- [4. Payoff Threshold](#4-payoff-threshold)
+- [5. Restraint Principles](#5-restraint-principles)
 
 ---
 
-## 1. 静态检查与语义审查分工
+## 1. Static Check and Semantic Review Division
 
-- **静态检查（确定性脚本）**：承接所有可客观判定的机械检查——`SKILL.md` 存在性、YAML frontmatter 合法性与字段合规、正文行数与粗估 token、相对链接与路径斜杠、一层引用深度、孤儿参考文件、长参考文件 TOC、占位符残留与根目录非标准项分层。
-- **语义审查（LLM）**：承接需要理解意图、上下文成本与工程权衡的判断——触发精准度、简洁性、自由度校准、脚本 vs 散文分工合理性、反模式识别与完成定义（DoD）清晰度。
-- 合并输出时，保留静态检查的客观事实并去重，不在语义审查中用肉眼重复计算行数或手工核对已由脚本覆盖的机械项。
+- **Static Check (Deterministic Script)**: Handles all objectively verifiable mechanical checks—`SKILL.md` presence, YAML frontmatter validity and field compliance, body line count and estimated tokens, relative links and path slashes, single-depth reference nesting, orphan reference files, long-reference TOCs, placeholder remnants, and root-level non-standard entry classification.
+- **Semantic Review (LLM)**: Handles judgments requiring understanding of intent, context cost, and engineering trade-offs—trigger precision, conciseness, degrees-of-freedom calibration, script vs. prose boundaries, anti-pattern detection, and Definition of Done (DoD) clarity.
+- When merging outputs, preserve objective static check facts and deduplicate; never re-count lines by eye or manually re-verify mechanical rules already covered by the script.
 
-## 2. 四级严重级别定义
+## 2. Four-Tier Severity Definitions
 
-| 严重级别 | 判定标准 | 典型示例 |
+| Severity | Criteria | Typical Examples |
 | :--- | :--- | :--- |
-| **`Blocker`** | 破坏 **Open Spec** 最小可用性或必然导致执行失败 | 缺少 `SKILL.md`、非法 YAML frontmatter、`name` 不合规或与父目录不一致、空或超长 `description`、相对路径断链 |
-| **`Major`** | 显著损害触发效果、上下文效率、结构合规或跨平台可用性 | 正文 `>= 500` 行或 `>= 5,000` tokens、`references/` 二层嵌套引用、孤儿 `references/` 文件、根目录 `README.md`/`CHANGELOG.md`、Windows 反斜杠路径、未知非法 frontmatter 键、严重过泛/过窄触发描述 |
-| **`Minor`** | 存在清晰可解释收益的轻量改进项 | 正文 `301–499` 行、超 `100` 行参考文件缺少前部 TOC、局部常识科普或冗余表述、DoD 不够明确、可简化的并列选项 |
-| **`Info`** | 客观兼容性或结构提示，不构成规范违规 | 已知 **单端扩展** frontmatter 字段、Codex `agents/openai.yaml`、`tests/` 等非标准辅助目录、未被 `SKILL.md` 直接提及的 `scripts/` 或 `assets/` 内部模块 |
+| **`Blocker`** | Breaks minimum **Open Spec** usability or guarantees execution failure | Missing `SKILL.md`, invalid YAML frontmatter, invalid `name` or directory mismatch, empty or oversized `description`, broken relative path links |
+| **`Major`** | Significantly harms triggering, context efficiency, structural compliance, or cross-platform usability | Body `>= 500` lines or `>= 5,000` tokens, two-level nested `references/` links, orphan `references/` files, root `README.md`/`CHANGELOG.md`, Windows backslash paths, unknown invalid frontmatter keys, severely over-broad or over-narrow trigger description |
+| **`Minor`** | Lightweight improvement with clear, explainable payoff | Body `301–499` lines, reference file over `100` lines missing a top TOC, localized textbook fluff or redundant phrasing, under-specified DoD, parallel options that can be simplified |
+| **`Info`** | Objective compatibility or structural notice; not a spec violation | Known **Host Extension** frontmatter fields, Codex `agents/openai.yaml`, non-standard helper directories such as `tests/`, internal `scripts/` or `assets/` modules not directly mentioned in `SKILL.md` |
 
-## 3. 8 个正交审查与设计维度
+## 3. Eight Orthogonal Review and Design Dimensions
 
-### 维度 1：规范与结构合规（Spec & Structure）
+### Dimension 1: Spec & Structure
 
-- **核心要点**：`SKILL.md` 存在且大小写精确；YAML frontmatter 合法；`name` 合规（1–64 字符、小写字母/数字/连字符、无首尾 `-` 或 `--`、与父目录一致、无保留词 `anthropic`/`claude`）；`description` 非空且 `<= 1,024` 字符、无 `<` `>`；无未替换脚手架占位符；无 `README.md`、`CHANGELOG.md` 等非 Agent 消费的反模式文档。
-- **执行分工**：主要由 **静态检查** 完成，语义层核对目录组织是否与目标职责匹配。
-- **典型级别**：`Blocker` / `Major`。
+- **Key points**: `SKILL.md` exists with exact casing; valid YAML frontmatter; compliant `name` (1–64 chars, lowercase letters/digits/hyphens, no leading/trailing `-` or `--`, matches parent directory, no reserved words `anthropic`/`claude`); non-empty `description` `<= 1,024` chars without `<` or `>`; no leftover scaffolding placeholders; no non-agent anti-pattern docs such as `README.md` or `CHANGELOG.md`.
+- **Division**: Primarily covered by **Static Check**; semantic layer verifies that directory organization fits the skill's responsibilities.
+- **Typical severity**: `Blocker` / `Major`.
 
-### 维度 2：链接与路径完整性（Link & Path Integrity）
+### Dimension 2: Link & Path Integrity
 
-- **核心要点**：`SKILL.md` 与 `references/` 内所有相对链接与反引号相对路径真实存在；路径统一使用正斜杠 `/`；`references/` 下无孤儿文件；涉及 MCP 工具调用时使用 `ServerName:tool_name` 全限定名。
-- **执行分工**：**静态检查** 覆盖相对路径、反斜杠与孤儿文件；语义层复核 MCP 全限定名与命令模板中的路径指代清晰度。
-- **典型级别**：`Blocker` / `Major`。
+- **Key points**: All relative links and backticked relative paths in `SKILL.md` and `references/` resolve to existing files; paths consistently use forward slashes `/`; no orphan files under `references/`; MCP tool calls use fully qualified `ServerName:tool_name` names.
+- **Division**: **Static Check** covers relative paths, backslashes, and orphan files; semantic layer verifies MCP fully qualified names and path clarity in command templates.
+- **Typical severity**: `Blocker` / `Major`.
 
-### 维度 3：渐进式披露与上下文经济性（Progressive Disclosure & Context Economy）
+### Dimension 3: Progressive Disclosure & Context Economy
 
-- **核心要点**：`SKILL.md` 正文 `< 500` 行（`301–499` 行给 `Minor` 提醒）且粗估 `< 5,000` tokens；所有参考文件严格保持**一层深度**直接从 `SKILL.md` 链接，禁止 `references/` 互相链式引用；超 `100` 行的参考文件前部提供目录（TOC）；`SKILL.md` 对每个引用文件明确写清**何时读取**；遵守下方“收益门槛”。
-- **执行分工**：**静态检查** 校验行数、token、嵌套深度、孤儿文件与 TOC；语义层评估拆分边界是否合理及读取条件是否清晰。
-- **典型级别**：`Major` / `Minor`。
+- **Key points**: `SKILL.md` body `< 500` lines (`301–499` lines gets a `Minor` warning) and estimated `< 5,000` tokens; all reference files stay strictly **single-depth** linked directly from `SKILL.md` with no chaining across `references/`; reference files over `100` lines include a top Table of Contents (TOC); `SKILL.md` states **when to read** each referenced file; adheres to the Payoff Threshold below.
+- **Division**: **Static Check** validates line count, token estimate, nesting depth, orphan files, and TOC; semantic layer evaluates split boundaries and loading condition clarity.
+- **Typical severity**: `Major` / `Minor`.
 
-### 维度 4：触发精准度（Trigger Precision）
+### Dimension 4: Trigger Precision
 
-- **核心要点**：`description` 以第三人称清晰说明 **做什么（What）** 与 **何时使用（When）**；包含用户真实意图短语以防 under-trigger，同时划定必要边界以防 over-trigger；纯显式调用或高副作用 skill 有明确的调用边界声明。
-- **执行分工**：LLM 语义审查；仅在用户要求或边界存在明显争议时，按需补充 3–5 个正负触发样例（`should-trigger` / `should-not-trigger`）。
-- **典型级别**：`Major` / `Minor`。
+- **Key points**: `description` clearly states **What** the skill does and **When** to use it in the third person; includes authentic user intent phrases to prevent under-triggering while setting necessary boundaries to prevent over-triggering; explicit-only or high-side-effect skills declare clear invocation boundaries.
+- **Division**: LLM semantic review; add 3–5 positive/negative trigger examples (`should-trigger` / `should-not-trigger`) on demand only when requested by the user or when boundaries are clearly ambiguous.
+- **Typical severity**: `Major` / `Minor`.
 
-### 维度 5：简洁性与表达精准度（Conciseness & Precision）
+### Dimension 5: Conciseness & Precision
 
-- **核心要点**：坚持“模型已经很聪明”原则，删去通用常识科普与背景铺垫；以清晰祈使句为主并适度解释约束动机（Explain the why），避免通篇堆砌全大写 `MUST`/`ALWAYS`/`NEVER` 造成过拟合；全文术语一致；给出单一默认路径加必要例外，而非堆叠等价选项让模型纠结。
-- **执行分工**：LLM 语义审查。
-- **典型级别**：`Major` / `Minor`。
+- **Key points**: Follow the "the model is already smart" principle to remove generic background and textbook explanations; favor clear imperative sentences and briefly explain constraint motivation (Explain the why) instead of plastering ALL-CAPS `MUST`/`ALWAYS`/`NEVER` (which causes overfitting); keep terminology consistent; specify a single default path plus necessary exceptions rather than stacking equivalent options that force the model to hedge.
+- **Division**: LLM semantic review.
+- **Typical severity**: `Major` / `Minor`.
 
-### 维度 6：自由度校准与确定性分工（Degrees of Freedom & Scripts）
+### Dimension 6: Degrees of Freedom & Scripts
 
-- **核心要点**：指令约束强度与任务脆弱度匹配——开放判断类用高自由度启发式规则，标准流程类用中自由度骨架或模板，脆弱/重复/确定性计算下沉到 `scripts/` 形成低自由度执行；脚本满足 **Solve, don't punt**（优雅报错、支持 `--help`、不抛原始堆栈）；`SKILL.md` 明确区分“直接执行脚本”与“阅读脚本”；复杂多步流程配备清单或“计划-校验-执行”防错环。
-- **执行分工**：LLM 语义审查 + 必要时对 `scripts/` 做轻量代码与 `--help` 快检。
-- **典型级别**：`Major` / `Minor`。
+- **Key points**: Match instruction rigidity to task fragility—high-freedom heuristics for open judgment, medium-freedom skeletons/templates for standard workflows, low-freedom deterministic `scripts/` for fragile or repetitive computation; scripts satisfy **Solve, don't punt** (graceful errors, `--help` support, no raw uncaught stack traces); `SKILL.md` clearly distinguishes "run script directly" from "read script"; complex multi-step workflows include checklists or a "plan–validate–execute" error-prevention loop.
+- **Division**: LLM semantic review + lightweight code and `--help` spot-check of `scripts/` when needed.
+- **Typical severity**: `Major` / `Minor`.
 
-### 维度 7：反模式与跨平台卫生（Anti-Patterns & Cross-Platform Hygiene）
+### Dimension 7: Anti-Patterns & Cross-Platform Hygiene
 
-- **核心要点**：主流程无硬编码时效性分支（如“某日期前用 A、之后用 B”）；无把一次性任务上下文硬编码进通用 skill；正确区分 **Open Spec** 违规与 **单端扩展**（Claude Code frontmatter 字段、Codex `agents/openai.yaml` 仅按 `Info` 提示，详见跨平台兼容性速查）。
-- **执行分工**：**静态检查** 标记单端扩展与非标准目录；LLM 语义排查时效性硬编码、单端运行时语法耦合与一次性上下文污染。
-- **典型级别**：`Minor` / `Info`（若导致跨平台执行静默失败可升为 `Major`）。
+- **Key points**: No hardcoded time-sensitive branches in the main workflow (e.g. "before date X use A, after use B"); no one-off task context hardcoded into a reusable skill; accurately separate **Open Spec** violations from **Host Extensions** (Claude Code frontmatter fields and Codex `agents/openai.yaml` are `Info` only—see the cross-platform portability quick reference).
+- **Division**: **Static Check** flags host extensions and non-standard directories; LLM semantic review catches time-sensitive hardcoding, host-specific runtime syntax coupling, and one-off context pollution.
+- **Typical severity**: `Minor` / `Info` (escalate to `Major` if it causes silent cross-platform execution failure).
 
-### 维度 8：完成定义与可核验性（轻量，Definition of Done & Verifiability）
+### Dimension 8: Definition of Done & Verifiability (Lightweight)
 
-- **核心要点**：输出格式、交付形态或完成定义（DoD）清晰可核验，不存在含糊收尾；不强求为轻量 skill 引入自动化 eval 框架或复杂评测流水线。
-- **执行分工**：LLM 语义审查。
-- **典型级别**：`Minor`（按需）。
+- **Key points**: Output format, deliverable shape, or Definition of Done (DoD) is clear and verifiable with no ambiguous endings; do not force lightweight skills to adopt automated eval frameworks or heavy benchmarking pipelines.
+- **Division**: LLM semantic review.
+- **Typical severity**: `Minor` (as needed).
 
-## 4. 收益门槛（拒绝为拆分而拆分）
+## 4. Payoff Threshold
 
-渐进式披露的目标是消除上下文膨胀与无关分支噪声，而非机械追求多文件结构：
+Progressive disclosure aims to eliminate context bloat and irrelevant branch noise, not to chase multi-file layouts mechanically:
 
-- 短小、单一职责、逻辑连贯的 skill（例如 `< 150` 行且无条件分支的大段规范）保持单文件 `SKILL.md` 往往是更优解，强行拆分只会增加读取轮次与碎片化成本。
-- 仅当某段内容体量可观、属于特定模式/条件分支，或会显著干扰主路径注意力时，才建议拆入一层深度的 `references/`。
+- Short, single-responsibility, cohesive skills (e.g. `< 150` lines without large conditional branches) are usually better kept as a single `SKILL.md`; forced splitting only adds read turns and fragmentation cost.
+- Split content into single-depth `references/` only when a section is substantial, belongs to a specific mode or conditional branch, or noticeably distracts from the main path.
 
-## 5. 克制原则
+## 5. Restraint Principles
 
-- **无收益不建议**：每条建议必须能在触发精准度、上下文效率、执行正确性或可维护性上给出明确收益解释。
-- **拒绝措辞重写癖**：不为了凑建议把原本清晰的句子换一种说法改写，也不机械添加强硬修饰词。
-- **允许直接通过**：若静态检查与 8 维度语义审查均无实质性问题，直接给出“通过，无需改动”，避免制造低信噪比噪声。
+- **No Suggestion Without Clear Payoff**: Every recommendation must articulate concrete value in trigger precision, context efficiency, execution correctness, or maintainability.
+- **Refuse Compulsive Rephrasing**: Do not rewrite already-clear sentences just to manufacture findings, and do not mechanically inject harsher modals.
+- **Allow Direct Passes**: When both the static check and the 8-dimension semantic review find no substantive issues, conclude directly with "Pass — no changes needed" to avoid low-signal noise.

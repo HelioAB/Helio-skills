@@ -1,97 +1,97 @@
-# Review 模式工作流（纯只读审查）
+# Review Mode Workflow (Strictly Read-Only Audit)
 
-## 目录
+## Table of Contents
 
-- [1. 模式边界与只读契约](#1-模式边界与只读契约)
-- [2. 执行步骤](#2-执行步骤)
-- [3. 结构化只读报告模板](#3-结构化只读报告模板)
-- [4. 轻量触发样例（按需）](#4-轻量触发样例按需)
-- [5. 同会话衔接修复](#5-同会话衔接修复)
+- [1. Mode Boundaries and Read-Only Contract](#1-mode-boundaries-and-read-only-contract)
+- [2. Execution Steps](#2-execution-steps)
+- [3. Structured Read-Only Report Template](#3-structured-read-only-report-template)
+- [4. Lightweight Trigger Examples](#4-lightweight-trigger-examples)
+- [5. Same-Session Follow-Up Fixes](#5-same-session-follow-up-fixes)
 
 ---
 
-## 1. 模式边界与只读契约
+## 1. Mode Boundaries and Read-Only Contract
 
-- **默认严格只读**：在输出审查报告阶段，禁止修改、创建或删除目标 skill 内的任何文件。
-- **纯 Open Spec 口径**：不读取目标仓库的 `AGENTS.md` 为私有目录开设豁免；`tests/`、`agents/` 等非标准辅助目录与已知 **单端扩展** 均如实按 `Info` 提示，避免掩盖跨平台差异。
-- **轻量化边界**：聚焦“确定性 **静态检查** + 8 维度语义审查”闭环；不拉起多 subagent 盲评、HTML 审查面板或自动触发优化循环。
+- **Strictly Read-Only by Default**: During the review report stage, never modify, create, or delete any file inside the target skill.
+- **Pure Open Spec Baseline**: Never read the target repository's `AGENTS.md` to exempt private directories. Report non-standard helper directories such as `tests/` or `agents/` and known **Host Extensions** factually as `Info` so cross-platform differences are never hidden.
+- **Lightweight Scope**: Focus on the "deterministic **Static Check** + 8-dimension semantic review" loop. Do not spawn multi-subagent blind evaluations, HTML review dashboards, or automated trigger optimization loops.
 
-## 2. 执行步骤
+## 2. Execution Steps
 
-### 步骤 1：确定性静态检查（静默执行）
+### Step 1: Deterministic Static Check (Run Silently)
 
-先运行确定性脚本获取客观事实，勿靠肉眼数行数或人工核对断链：
+Run the deterministic script first to obtain objective facts; do not count lines or check broken links by eye:
 
 ```bash
 node <skill-craft-dir>/scripts/check_skill.mjs <target-skill-dir> --json
 ```
 
-记录返回的指标（`skillMdTotalLines`、`skillMdBodyLines`、`estimatedBodyTokens`、`referenceFiles`、`scriptFiles`、`assetFiles`）、各 **严重级别** 计数与完整 `findings` 列表。
+Record the returned metrics (`skillMdTotalLines`, `skillMdBodyLines`, `estimatedBodyTokens`, `referenceFiles`, `scriptFiles`, `assetFiles`), **Severity** counts, and full `findings` list.
 
-### 步骤 2：通读目标并执行语义审查
+### Step 2: Read the Target and Perform Semantic Review
 
-1. 读取目标 `SKILL.md` 全文；按需读取 `references/` 中的关键文档，并对 `scripts/` 做轻量快检（关注是否具备清晰报错与 `--help`，是否符合 Solve, don't punt）。
-2. 对照 8 维度 **量表**（维度 1–8）逐项做语义判断，重点审查静态脚本无法覆盖的高价值维度：
-   - 触发精准度（`description` 的 What / When、under-trigger 与 over-trigger 风险）；
-   - 简洁性与表达精准度（是否存在常识科普、术语漂移、无默认方案的多选项堆叠或滥用全大写 `MUST`/`ALWAYS`）；
-   - 自由度校准与脚本分工（脆弱或重复机械逻辑是否应下沉脚本，指令是否区分“执行”与“阅读”）；
-   - 渐进式披露合理性（每个引用是否写清“何时读取”，同时严格遵守收益门槛，拒绝为拆分而拆分）；
-   - 跨平台卫生与轻量 DoD（无硬编码时效性分支、无一次性上下文污染、完成定义清晰可核验）。
-3. 若静态检查或目标目录中出现 **单端扩展**（Claude Code frontmatter 字段、`agents/openai.yaml` 或单端运行时语法），按条件读取跨平台兼容性速查并统一口径。
+1. Read the full target `SKILL.md`; read key `references/` docs on demand, and perform a lightweight inspection of `scripts/` (checking for clear error handling, `--help`, and adherence to Solve, don't punt).
+2. Evaluate semantically against the 8-dimension **Rubric** (Dimensions 1–8), focusing on high-value dimensions that static scripts cannot cover:
+   - Trigger precision (`description` What / When clarity, under-trigger and over-trigger risks);
+   - Conciseness and precision (textbook bloat, terminology drift, stacked equivalent options without a default, or overused ALL-CAPS `MUST`/`ALWAYS`);
+   - Degrees of freedom calibration and script boundaries (whether fragile or repetitive mechanical logic belongs in scripts, and whether instructions distinguish "run" from "read");
+   - Progressive disclosure soundness (whether each reference specifies "when to read", while honoring the Payoff Threshold and refusing to split for the sake of splitting);
+   - Cross-platform hygiene and lightweight DoD (no hardcoded time-sensitive branches, no one-off context pollution, clear and verifiable completion criteria).
+3. If the static check or target directory surfaces **Host Extensions** (Claude Code frontmatter fields, `agents/openai.yaml`, or host-specific runtime syntax), conditionally read the cross-platform portability quick reference and apply consistent guidance.
 
-### 步骤 3：合并去重并输出结构化只读报告
+### Step 3: Merge, Deduplicate, and Output the Structured Read-Only Report
 
-1. 将静态检查发现与语义发现合并去重，严格按 **`Blocker` > `Major` > `Minor` > `Info`** 排序，并连续编号（便于用户点名采纳）。
-2. 逐条自检 **克制原则**：删去无明确收益的措辞改写建议；若无任何 `Blocker`/`Major`/`Minor` 实质性问题，直接给出“通过，无需改动”结论（仍可客观列出 `Info` 提示）。
-3. 按下方报告模板输出，不修改任何文件。
+1. Merge and deduplicate static and semantic findings, sort strictly by **`Blocker` > `Major` > `Minor` > `Info`**, and number them sequentially so the user can pick items by number.
+2. Self-check every item against the **Restraint Principles**: drop rephrasing suggestions with no clear payoff. If there are no substantive `Blocker`/`Major`/`Minor` issues, conclude directly with "Pass — no changes needed" (while still listing any `Info` notices factually).
+3. Output the report using the template below without modifying any files.
 
-## 3. 结构化只读报告模板
+## 3. Structured Read-Only Report Template
 
 ```markdown
-## Skill 审查报告：<skill-name>
+## Skill Review Report: <skill-name>
 
-### 概览
-- **目标路径**：`<target-skill-dir>`
-- **规模指标**：`SKILL.md` 共 X 行（正文 Y 行，粗估 ~Z tokens）｜`references/` A 个、`scripts/` B 个、`assets/` C 个
-- **静态检查**：`Blocker: n` / `Major: n` / `Minor: n` / `Info: n`
-- **总体结论**：<通过，无需改动 / 建议小幅优化 / 存在待修复缺陷>
+### Overview
+- **Target path**: `<target-skill-dir>`
+- **Size metrics**: `SKILL.md` X total lines (Y body lines, ~Z estimated tokens) | `references/` A, `scripts/` B, `assets/` C
+- **Static check**: `Blocker: n` / `Major: n` / `Minor: n` / `Info: n`
+- **Overall verdict**: <Pass — no changes needed / Minor optimizations recommended / Defects to fix>
 
-### 分级问题列表
+### Severity-Classified Findings
 
-> 若无实质问题，此处写明“无实质性问题，无需改动”（如有 `Info` 兼容性/结构提示可简要列出）。
+> If there are no substantive issues, state "No substantive issues; no changes needed" (briefly list any `Info` compatibility or structural notices if present).
 
-1. **[Blocker] <简短标题>**
-   - **位置**：`<相对路径>:<行号或章节>`
-   - **依据**：维度 <N>（<维度名称>）
-   - **现状问题**：<具体事实与影响>
-   - **建议改动**：<直接可落地的改法或精简/重写片段>
+1. **[Blocker] <Short Title>**
+   - **Location**: `<relative-path>:<line-or-section>`
+   - **Basis**: Dimension <N> (<Dimension Name>)
+   - **Issue**: <concrete fact and impact>
+   - **Suggested fix**: <actionable change or concise rewrite snippet>
 
-2. **[Major] <简短标题>**
-   - **位置**：...
-   - **依据**：...
-   - **现状问题**：...
-   - **建议改动**：...
+2. **[Major] <Short Title>**
+   - **Location**: ...
+   - **Basis**: ...
+   - **Issue**: ...
+   - **Suggested fix**: ...
 
-### 做得好的地方
-- <1–3 条具体值得保留的设计，防止后续误删>
+### What Works Well
+- <1–3 concrete design choices worth preserving to avoid accidental removal>
 
 ---
-如需直接按本报告实施修复，请指明要采纳的级别或编号（如“修 Blocker 和 2、3 项”或“全部采纳”）。
+To apply fixes directly from this report, specify the severity levels or item numbers to adopt (e.g. "fix Blockers and items 2, 3" or "adopt all").
 ```
 
-## 4. 轻量触发样例（按需）
+## 4. Lightweight Trigger Examples
 
-不作为每次审查的默认输出。仅在以下两种情况之一满足时，在报告中增设“触发边界校准样例”小节：
+Do not include trigger examples by default on every review. Add a "Trigger Boundary Calibration Examples" subsection to the report **only** when either condition holds:
 
-1. 用户主动要求检查或验证触发词边界；
-2. 语义审查判定 `description` 存在明显的过泛（over-trigger）或过窄（under-trigger）争议。
+1. The user explicitly asks to inspect or validate trigger boundaries;
+2. Semantic review finds a clear over-trigger or under-trigger ambiguity in `description`.
 
-生成 **3–5 个** 紧贴真实使用语境的正负样例（包含至少 2 个 `should-trigger` 与 1–2 个易混淆的 `should-not-trigger`），逐条附一句判定理由，辅助用户快速决策是否改写 `description`。
+Generate **3–5** realistic positive and negative examples (at least 2 `should-trigger` and 1–2 easily confused `should-not-trigger` cases), each with a one-sentence rationale to help the user decide whether to revise `description`.
 
-## 5. 同会话衔接修复
+## 5. Same-Session Follow-Up Fixes
 
-若用户审阅报告后，在同一会话中明确点名采纳部分或全部建议（例如“只修 Blocker”、“采纳 1、3 项”或“全部修复”）：
+If, after reading the report, the user explicitly picks some or all items to adopt in the same session (e.g. "fix Blockers only", "adopt items 1 and 3", or "fix all"):
 
-1. **直接承接，无需重跑 Refine 入口**：严格限定在用户明确确认的条目范围内修改，不顺带做未确认的额外改写。
-2. **脚本改动实跑验证**：若修复涉及 `scripts/` 中可执行脚本，修改后实跑验证其行为与退出码。
-3. **回归静态检查与对比汇报**：修改完成后复跑 `check_skill.mjs <target-skill-dir> --json`，以简明前后对比表汇报变化（`SKILL.md` 正文行数与估算 token 变化、各级别告警与断链清零情况），不静默扩大改动范围。
+1. **Follow through directly without re-entering Refine**: Limit edits strictly to the user-confirmed items; do not bundle unconfirmed extra rewrites.
+2. **Verify script changes by running them**: If fixes touch executable scripts in `scripts/`, run them afterward to verify behavior and exit codes.
+3. **Re-run static check and report deltas**: After edits complete, re-run `check_skill.mjs <target-skill-dir> --json` and present a concise before/after comparison table (`SKILL.md` body lines and estimated token deltas, severity counts, and broken-link clearance) without silently expanding scope.

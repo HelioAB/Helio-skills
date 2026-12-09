@@ -1,104 +1,104 @@
-# Refine 模式工作流（定向诊断与受控改进）
+# Refine Mode Workflow (Targeted Diagnosis and Controlled Improvement)
 
-## 目录
+## Table of Contents
 
-- [1. 模式边界与门禁契约](#1-模式边界与门禁契约)
-- [2. 执行步骤](#2-执行步骤)
-- [3. 改动清单确认模板](#3-改动清单确认模板)
-- [4. 回归对比汇报模板](#4-回归对比汇报模板)
+- [1. Mode Boundaries and Gate Contract](#1-mode-boundaries-and-gate-contract)
+- [2. Execution Steps](#2-execution-steps)
+- [3. Change List Confirmation Template](#3-change-list-confirmation-template)
+- [4. Regression Comparison Report Template](#4-regression-comparison-report-template)
 
 ---
 
-## 1. 模式边界与门禁契约
+## 1. Mode Boundaries and Gate Contract
 
-- **先确认、再改盘（确认门禁）**：在用户显式确认改动清单与范围前，禁止修改、创建或删除目标 skill 内的任何文件。
-- **最小必要改动**：严格遵守 **量表** 中的 **收益门槛** 与 **克制原则**——仅纳入具备清晰收益（修复规范缺陷、提升触发精准度、压降上下文膨胀、改善脚本分工或明确 DoD）的改动；拒绝为拆分而拆分，拒绝无收益措辞改写，禁止在实施阶段顺带引入超出确认范围的“顺手优化”。
-- **纯 Open Spec 口径**：始终以跨平台 **Open Spec** 为唯一基准；不读取目标仓库 `AGENTS.md` 为私有目录开设白名单；不默认新增 **单端扩展** 元数据，也不擅自删除用户有意保留的既有 **单端扩展**（遇单端扩展时按条件读取跨平台兼容性速查并说明兼容影响）。
-- **轻量化边界**：聚焦“确定性 **静态检查** + 语义根因诊断 + 受控修改 + 回归对比”闭环；不引入多 subagent 盲评、HTML 审查面板或自动触发优化循环（真实运行后的会话复盘由 `session-log` 负责）。
+- **Confirm Before Editing (Confirmation Gate)**: Never modify, create, or delete any file inside the target skill before the user explicitly confirms the change list and scope.
+- **Minimal Necessary Changes**: Strictly enforce the **Payoff Threshold** and **Restraint Principles** from the **Rubric**—include only changes with clear payoff (fixing spec defects, improving trigger precision, reducing context bloat, improving script boundaries, or clarifying DoD). Refuse to split for the sake of splitting, refuse zero-payoff rephrasing, and never sneak out-of-scope "drive-by cleanups" into execution.
+- **Pure Open Spec Baseline**: Always use the cross-platform **Open Spec** as the sole normative baseline. Never read the target repository's `AGENTS.md` to allowlist private directories; never add **Host Extension** metadata by default, and never silently remove existing **Host Extensions** the user intentionally kept (when host extensions are encountered, conditionally read the cross-platform portability quick reference and explain the compatibility impact).
+- **Lightweight Scope**: Focus on the "deterministic **Static Check** + semantic root-cause diagnosis + controlled edits + regression comparison" loop. Do not introduce multi-subagent blind evaluations, HTML review dashboards, or automated trigger optimization loops (post-hoc session analysis belongs to `session-log`).
 
-## 2. 执行步骤
+## 2. Execution Steps
 
-### 步骤 1：确定性静态检查（采集基线）
+### Step 1: Deterministic Static Check (Capture Baseline)
 
-先直接执行确定性脚本获取修改前基线，不要靠肉眼数行数或人工核对断链：
+Run the deterministic script directly first to capture the pre-edit baseline; do not count lines or check broken links by eye:
 
 ```bash
 node <skill-craft-dir>/scripts/check_skill.mjs <target-skill-dir> --json
 ```
 
-保存基线指标（`skillMdTotalLines`、`skillMdBodyLines`、`estimatedBodyTokens`、`referenceFiles`、`scriptFiles`、`assetFiles`）、各 **严重级别** 计数与 `findings` 列表，供步骤 4 前后对比使用。
+Record the baseline metrics (`skillMdTotalLines`, `skillMdBodyLines`, `estimatedBodyTokens`, `referenceFiles`, `scriptFiles`, `assetFiles`), **Severity** counts, and `findings` list for the before/after comparison in Step 4.
 
-### 步骤 2：定向现状诊断与根因定位
+### Step 2: Targeted Diagnosis and Root-Cause Analysis
 
-1. 读取目标 `SKILL.md` 全文，按需读取与用户诉求或告警相关的 `references/` 文档与 `scripts/` 脚本。
-2. 结合用户指出的问题、改进目标或实测反馈，对照 8 维度 **量表**（维度 1–8）定位根因，而非仅停留在表面现象：
-   - 触发不准：区分是 `description` 缺少真实意图词（under-trigger）、边界过宽（over-trigger），还是正文约束缺失；
-   - 上下文臃肿：区分是常识科普冗余、重复铺垫，还是应按条件拆入一层深度 `references/` 的分支规范；
-   - 执行脆弱：判断是否应将机械计算或易错流程下沉至 `scripts/`，或补齐清晰报错与 `--help`（Solve, don't punt）；
-   - 结构与链接问题：合并静态检查给出的 `Blocker` / `Major` / `Minor` 客观项。
-3. 若检测到或讨论涉及 **单端扩展**（Claude Code frontmatter 扩展字段或 Codex `agents/openai.yaml`），按条件读取跨平台兼容性速查并统一口径。
-4. 逐项应用 **收益门槛** 与 **克制原则** 过滤候选改动；若目标 skill 现状良好且无实质性问题，直接如实汇报，不强行编造改动项。
+1. Read the full target `SKILL.md`, and read relevant `references/` docs and `scripts/` files on demand based on user requests or static findings.
+2. Combine user-reported issues, improvement goals, or empirical feedback with the 8-dimension **Rubric** (Dimensions 1–8) to identify root causes rather than surface symptoms:
+   - Trigger inaccuracy: distinguish missing intent phrases in `description` (under-trigger), overly broad boundaries (over-trigger), and missing body constraints;
+   - Context bloat: distinguish redundant textbook explanations or repeated preamble from conditional branch rules that belong in single-depth `references/`;
+   - Execution fragility: evaluate whether mechanical calculations or error-prone logic should move into `scripts/`, or whether scripts need clearer errors and `--help` (Solve, don't punt);
+   - Structure and link defects: merge objective `Blocker` / `Major` / `Minor` findings from the static check.
+3. If **Host Extensions** are detected or discussed (Claude Code frontmatter extension fields or Codex `agents/openai.yaml`), conditionally read the cross-platform portability quick reference and apply consistent guidance.
+4. Filter every candidate change through the **Payoff Threshold** and **Restraint Principles**. If the target skill is already sound with no substantive issues, report that honestly instead of inventing changes.
 
-### 步骤 3：输出最小必要改动清单（确认门禁）
+### Step 3: Present Minimal Necessary Change List (Confirmation Gate)
 
-1. 按下方“改动清单确认模板”输出紧凑方案，清晰列出：**基线摘要**、**编号改动清单**（每条写清待修改文件、改动摘要、对应依据/理由）以及**保持不变的良好设计**（如有）。
-2. 仅当用户主动要求，或 `description` 改写存在明显的过泛/过窄边界争议时，按需附 **3–5 个** 正负触发样例（`should-trigger` / `should-not-trigger`）辅助用户判断。
-3. 暂停写盘，等待用户显式确认范围（如“全部执行”或“只改 1、2 项”）。
+1. Output a compact proposal using the "Change List Confirmation Template" below, clearly stating: **Baseline Summary**, **Numbered Change List** (each with affected files, change summary, and rationale/evidence), and **Good Designs to Keep Unchanged** (if any).
+2. Include **3–5** positive/negative trigger examples (`should-trigger` / `should-not-trigger`) on demand **only** if the user explicitly asks or if a `description` rewrite has a clear over-trigger/under-trigger boundary dispute.
+3. Pause disk writes and wait for explicit scope confirmation (e.g. "apply all" or "only items 1 and 2").
 
-### 步骤 4：受控实施与回归对比
+### Step 4: Controlled Execution and Regression Comparison
 
-1. **严格按确认范围实施**：仅落地用户批准的条目，不扩大改动面；所有文档引用与路径统一使用正斜杠 `/`。
-2. **维持渐进式披露卫生**：若新增或重构 `references/` 文档，确保仅由 `SKILL.md` 一层直接引用（不与其他 `references/` 文件互相链接）、在 `SKILL.md` 写清读取时机，且超 `100` 行文件顶部附目录（TOC）。
-3. **脚本改动实跑验证**：若本次改动新增或修改了 `scripts/` 下的可执行脚本，修改后必须实跑验证主路径、异常输入报错与退出码（含 `--help`）。
-4. **复跑静态检查与前后对比**：修改完成后再次执行：
+1. **Execute Strictly Within Approved Scope**: Apply only user-approved items without expanding scope; use forward slashes `/` in all document references and paths.
+2. **Maintain Progressive Disclosure Hygiene**: When adding or refactoring `references/` files, keep them strictly single-depth linked from `SKILL.md` (no cross-links between `references/` files), document loading triggers in `SKILL.md`, and place a TOC near the top of files exceeding `100` lines.
+3. **Verify Script Changes by Running Them**: If any executable script in `scripts/` is added or modified, run it to verify the main path, error messages on invalid input, and exit codes (including `--help`).
+4. **Re-Run Static Check and Compare**: After edits complete, re-run:
    ```bash
    node <skill-craft-dir>/scripts/check_skill.mjs <target-skill-dir> --json
    ```
-   若引入了新的 `Blocker` 或预期外 `Major`（如断链、二层引用、超行），在已确认范围内修正并重新复跑，直至回归通过。最后按“回归对比汇报模板”输出客观指标变化与已完成条目。
+   If any new `Blocker` or unexpected `Major` is introduced (such as broken links, nested references, or line-limit breaches), fix it within the approved scope and re-run until clean. Finally, output the objective metric deltas and completed items using the "Regression Comparison Report Template".
 
-## 3. 改动清单确认模板
+## 3. Change List Confirmation Template
 
 ```markdown
-## Refine 改动方案：<skill-name>
+## Refine Change Proposal: <skill-name>
 
-### 现状基线与根因摘要
-- **目标路径**：`<target-skill-dir>`
-- **基线指标**：`SKILL.md` 共 X 行（正文 Y 行，粗估 ~Z tokens）｜`references/` A 个、`scripts/` B 个、`assets/` C 个
-- **静态检查**：`Blocker: n` / `Major: n` / `Minor: n` / `Info: n`
-- **核心根因**：<1–3 句概括本次最关键的问题根因>
+### Baseline and Root-Cause Summary
+- **Target path**: `<target-skill-dir>`
+- **Baseline metrics**: `SKILL.md` X total lines (Y body lines, ~Z estimated tokens) | `references/` A, `scripts/` B, `assets/` C
+- **Static check**: `Blocker: n` / `Major: n` / `Minor: n` / `Info: n`
+- **Core root causes**: <1–3 sentences summarizing the primary root causes>
 
-### 最小必要改动清单（待确认）
-1. **[<严重级别或用户诉求>] <改动简短标题>**
-   - **涉及文件**：`<相对路径>`
-   - **改动摘要**：<具体增删改内容>
-   - **依据与理由**：<对应静态规则或量表维度 N，以及预期收益>
+### Minimal Necessary Change List (Awaiting Confirmation)
+1. **[<Severity or User Request>] <Short Change Title>**
+   - **Affected files**: `<relative-path>`
+   - **Change summary**: <concrete additions/removals/edits>
+   - **Evidence and rationale**: <static rule or Rubric Dimension N, plus expected payoff>
 
 2. ...
 
-### 建议保留的设计（本次不动）
-- <可选：列出已验证有效、避免误伤的设计点>
+### Designs Recommended to Keep Unchanged
+- <optional: proven design choices worth preserving to avoid regressions>
 
 ---
-请确认执行范围（例如“全部执行”或“只执行 1、3 项”）；确认后再修改文件。
+Please confirm the execution scope (e.g. "apply all" or "only items 1 and 3"); files will be modified only after confirmation.
 ```
 
-## 4. 回归对比汇报模板
+## 4. Regression Comparison Report Template
 
 ```markdown
-## Refine 完成与回归对比：<skill-name>
+## Refine Completed and Regression Comparison: <skill-name>
 
-### 已实施条目
-- 已完成：<列出用户确认并落地的编号与简述>
-- 脚本验证：<如涉及脚本修改，列出实跑命令与结果；未涉及则写“无脚本改动”>
+### Completed Items
+- Applied: <numbered list and brief summary of user-approved items applied>
+- Script verification: <commands run and results if scripts changed; otherwise "No script changes">
 
-### 静态检查前后对比
-| 指标 | 修改前 | 修改后 | 变化 |
+### Static Check Before / After
+| Metric | Before | After | Delta |
 | :--- | :--- | :--- | :--- |
-| `SKILL.md` 正文行数 | X | Y | +/-Δ |
-| 粗估正文 Tokens | ~X | ~Y | +/-Δ |
-| `Blocker` / `Major` / `Minor` / `Info` | a / b / c / d | a' / b' / c' / d' | <如：断链清零、Major 清零> |
-| 资源文件（refs / scripts / assets） | r / s / a | r' / s' / a' | +/-Δ |
+| `SKILL.md` body lines | X | Y | +/-Δ |
+| Estimated body tokens | ~X | ~Y | +/-Δ |
+| `Blocker` / `Major` / `Minor` / `Info` | a / b / c / d | a' / b' / c' / d' | <e.g. broken links cleared, Majors cleared> |
+| Resource files (refs / scripts / assets) | r / s / a | r' / s' / a' | +/-Δ |
 
-### 遗留说明
-- <客观列出剩余 `Info` 提示或用户暂缓执行的条目；无则写“无”>
+### Remaining Notes
+- <factually list any remaining `Info` notices or deferred items; write "None" if none>
 ```

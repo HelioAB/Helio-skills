@@ -1,137 +1,136 @@
-# Create 模式工作流（结构规划、确认门禁与落盘自检）
+# Create Mode Workflow (Structural Planning, Confirmation Gate, and Self-Checked Authoring)
 
-## 目录
+## Table of Contents
 
-- [1. 模式边界与纯 Open Spec 约束](#1-模式边界与纯-open-spec-约束)
-- [2. 与 grill-x 的三档衔接护栏](#2-与-grill-x-的三档衔接护栏)
-- [3. 执行步骤](#3-执行步骤)
-- [4. 轻量触发样例（按需）](#4-轻量触发样例按需)
-- [5. 精简结构方案与自检汇报模板](#5-精简结构方案与自检汇报模板)
+- [1. Mode Boundaries and Pure Open Spec Constraints](#1-mode-boundaries-and-pure-open-spec-constraints)
+- [2. Three-Tier Handoff Guardrail with grill-x](#2-three-tier-handoff-guardrail-with-grill-x)
+- [3. Execution Steps](#3-execution-steps)
+- [4. Lightweight Trigger Examples](#4-lightweight-trigger-examples)
+- [5. Concise Structural Proposal and Self-Check Report Templates](#5-concise-structural-proposal-and-self-check-report-templates)
 
 ---
 
-## 1. 模式边界与纯 Open Spec 约束
+## 1. Mode Boundaries and Pure Open Spec Constraints
 
-- **不做多轮需求访谈**：业务目标、核心边界与领域决策由上游 `grill-x` 收敛；本模式承接已澄清的输入，或仅就影响落盘的关键 skill 工程项做一次最小确认。
-- **纯 Open Spec 输出**：仅按跨平台 **Open Spec** 组织目录（`SKILL.md` 必填，按需增设 `references/`、`scripts/`、`assets/`）。frontmatter 默认仅使用标准字段（`name`、`description` 等），不默认生成 Claude Code 单端扩展字段或 OpenAI Codex `agents/openai.yaml`；仅在用户明确要求或讨论 **单端扩展** 时，按条件读取跨平台兼容性速查并说明兼容影响。
-- **不硬编码宿主仓库目录**：不假定或硬编码宿主仓库的私有路径约定；若用户未指定目标路径，在结构方案中给出显式建议路径供用户拍板。
-- **直接按规范落盘**：不依赖脚手架初始化脚本，确认后由模型直接写入无占位符残留的完整文件；不生成 `README.md`、`CHANGELOG.md` 等非 Agent 消费的冗余文档。
-- **先确认、再落盘（确认门禁）**：在用户显式确认精简结构方案前，禁止创建目录或写入任何文件。
+- **No Multi-Round Requirements Interviews**: Business goals, core boundaries, and domain decisions are converged upstream by `grill-x`. This mode accepts already-clarified input, or performs at most one minimal confirmation for skill engineering parameters that directly affect disk layout.
+- **Pure Open Spec Output**: Organize directories strictly under the cross-platform **Open Spec** (`SKILL.md` required; `references/`, `scripts/`, `assets/` added only on demand). Use only standard frontmatter fields (`name`, `description`, etc.) by default; never generate Claude Code host-extension fields or OpenAI Codex `agents/openai.yaml` by default. Only when the user explicitly requests or discusses **Host Extensions**, conditionally read the cross-platform portability quick reference and explain the compatibility impact.
+- **Do Not Hardcode Host Repository Directories**: Never assume or hardcode a host repository's private directory conventions. If the user has not specified a target path, provide an explicit suggested path in the structural proposal for the user to approve.
+- **Author Directly to Spec**: Do not rely on scaffolding init scripts. After confirmation, write complete files directly with zero placeholder remnants, and do not generate non-agent documentation such as `README.md` or `CHANGELOG.md`.
+- **Confirm Before Writing (Confirmation Gate)**: Never create directories or write any files before the user explicitly approves the concise structural proposal.
 
-## 2. 与 `grill-x` 的三档衔接护栏
+## 2. Three-Tier Handoff Guardrail with grill-x
 
-进入 **Create 模式** 时，先判断用户输入清晰度并落入以下三档之一：
+When entering **Create mode**, classify input clarity into one of three tiers:
 
-| 档位 | 输入特征 | 处理动作 |
+| Tier | Input Characteristics | Action |
 | :--- | :--- | :--- |
-| **档位 1：清晰输入** | 用户已提供规格文档、设计共识摘要、明确需求，或希望沉淀当前对话中已跑通的流程 | **直接进入结构规划**：提取目标、触发语境、输入输出与约束，直接产出精简结构方案，不重复访谈 |
-| **档位 2：仅缺工程参数** | 业务目标与核心流程清晰，但缺失直接影响落盘的 skill 工程参数（目标落盘路径、触发正负边界、脚本 vs 散文分工） | **一次最小定向确认**：不开启多轮问答，将缺失项与推荐默认值一并融入精简结构方案中，请用户一次性确认或微调 |
-| **档位 3：重大业务模糊** | 业务目标、核心边界或工作流本身高度笼统（如仅一句“帮我做个写代码的 skill”） | **暂停落盘并引导 `grill-x`**：列出 1–3 个最核心的待收敛歧义点，建议先运行 `grill-x` 收敛需求与边界；仅当用户明确要求跳过访谈直接出最小草案时，再继续推进 |
+| **Tier 1: Clear Input** | The user provides a spec document, converged design summary, explicit requirements, or wants to capture a workflow already proven in the current conversation | **Proceed directly to structural planning**: extract goals, trigger context, inputs/outputs, and constraints, and output the concise structural proposal without re-interviewing |
+| **Tier 2: Missing Engineering Parameters Only** | Business goals and core workflow are clear, but skill engineering parameters that directly affect authoring are missing (target output path, positive/negative trigger boundaries, script vs. prose split) | **Single minimal targeted confirmation**: do not start a multi-round Q&A; fold the missing items and recommended defaults into the concise structural proposal for one-shot confirmation or adjustment |
+| **Tier 3: Major Business Ambiguity** | Business goals, core boundaries, or the workflow itself are broadly vague (e.g. a single sentence like "make me a coding skill") | **Pause authoring and redirect to `grill-x`**: list the 1–3 highest-leverage open ambiguities and recommend running `grill-x` first to converge requirements and boundaries; proceed directly to a minimal draft only if the user explicitly asks to skip the interview |
 
-## 3. 执行步骤
+## 3. Execution Steps
 
-### 步骤 1：输入检查与需求提取
+### Step 1: Input Triage and Requirements Extraction
 
-1. 应用第 2 节三档衔接护栏判定流向；若触发档位 3，先暂停落盘并建议先运行 `grill-x`。
-2. 从用户提供的规格、共识摘要或当前对话流程中提炼核心要素：
-   - 核心职责与明确非目标；
-   - 触发语境（真实意图词、是否要求纯显式调用）与排除边界；
-   - 输入输出形态、完成定义（DoD）与可核验标准；
-   - 机械重复或高脆弱度步骤（评估是否需下沉为 `scripts/`）。
+1. Apply the Section 2 three-tier handoff guardrail to determine the path; if Tier 3 triggers, pause authoring and recommend `grill-x` first.
+2. Extract the core elements from the user's spec, consensus summary, or current conversation workflow:
+   - Core responsibilities and explicit non-goals;
+   - Trigger context (authentic intent phrases, whether explicit-only invocation is required) and exclusion boundaries;
+   - Input/output formats, Definition of Done (DoD), and verifiable criteria;
+   - Repetitive mechanical or fragile steps (evaluate whether to push down into `scripts/`).
 
-### 步骤 2：规划并输出精简结构方案（确认门禁）
+### Step 2: Plan and Present the Concise Structural Proposal (Confirmation Gate)
 
-对照 8 维度 **量表** 完成结构设计，在写入任何文件前按第 5 节模板输出紧凑方案等待用户确认，必须包含：
+Design the structure against the 8-dimension **Rubric**, and before writing any file, output a compact proposal using the Section 5 template awaiting user confirmation. It must include:
 
-1. **目标落盘路径**：用户已提供则复述确认；未提供则结合当前工作区给出显式建议路径（不硬编码宿主仓库私有目录），请用户拍板。
-2. **目录结构与文件分工（遵守收益门槛）**：
-   - 短小、单一职责、无大段条件分支的 skill（例如 `< 150` 行）优先保持单文件 `SKILL.md`，拒绝为拆分而拆分；
-   - 仅当存在明显体量或模式/条件分支时，拆分一层深度的 `references/` 并写明每个文件的读取时机；
-   - 仅当存在重复机械检查、格式转换或脆弱计算时，增设 `scripts/`，说明脚本职责与运行方式。
-3. **纯 Open Spec `name` 与 `description` 草案**：
-   - `name`：与目标目录名完全一致，1–64 字符，仅小写字母/数字/连字符，无首尾 `-` 或连续 `--`，不含保留词 `anthropic`、`claude`；
-   - `description`：第三人称写明 **做什么（What）**、**何时用（When）** 与排除边界，`<= 1,024` 字符，不含 `<` `>`；若需纯显式调用，默认仅在 `description` 文案中声明。
-4. **核心工作流骨架与自由度选择**：概括 `SKILL.md` 章节结构、高/中/低自由度校准、脚本分工理由、关键护栏与轻量 DoD。
-5. **最小工程参数确认项（如有）**：合并列出需用户确认的工程决策与推荐默认值。
+1. **Target Output Path**: Restate for confirmation if provided by the user; otherwise suggest an explicit path grounded in the current workspace (without hardcoding host-repo private directories) for the user to approve.
+2. **Directory Layout and File Split (Respect the Payoff Threshold)**:
+   - Keep short, single-responsibility skills without large conditional branches (e.g. `< 150` lines) as a single `SKILL.md`; refuse to split for the sake of splitting.
+   - Split into single-depth `references/` only when substantial volume or mode/conditional branches exist, and document when to read each file.
+   - Add `scripts/` only when repetitive mechanical checks, format conversions, or fragile calculations exist, and specify each script's responsibility and invocation.
+3. **Pure Open Spec `name` and `description` Draft**:
+   - `name`: Exact match with the target directory name, 1–64 characters, lowercase letters/digits/hyphens only, no leading/trailing `-` or consecutive `--`, no reserved words (`anthropic`, `claude`).
+   - `description`: Third-person statement of **What** it does, **When** to use it, and exclusion boundaries; `<= 1,024` characters; no `<` or `>`. If explicit-only invocation is needed, state it only in the `description` wording by default.
+4. **Core Workflow Skeleton and Degrees of Freedom**: Summarize the `SKILL.md` section outline, high/medium/low freedom calibration, rationale for script boundaries, key guardrails, and lightweight DoD.
+5. **Minimal Engineering Confirmations (if any)**: Consolidate engineering decisions needing user confirmation alongside recommended defaults.
 
-暂停写盘，等待用户显式确认方案后再执行步骤 3。
+Pause disk writes and wait for explicit user approval before executing Step 3.
 
-### 步骤 3：按规范直接落盘
+### Step 3: Author Directly to Spec
 
-用户确认后直接创建并写入全部文件，落地时遵守以下护栏：
+After user confirmation, create and write all files directly while enforcing these guardrails:
 
-- **简洁精准**：遵循“模型已经很聪明”原则删去常识科普；以祈使句为主并适度说明约束原因（Explain the why），避免堆砌全大写 `MUST`/`ALWAYS`；单一默认路径加必要例外。
-- **渐进式披露与路径规范**：所有相对链接与路径统一使用正斜杠 `/`；`references/` 严格一层深度（仅由 `SKILL.md` 直接链接，参考文件之间不互相链接），超过 `100` 行的参考文件顶部附目录（TOC），并在 `SKILL.md` 写明何时读取。
-- **脚本工程质量**：若包含 `scripts/` 可执行脚本，遵循 **Solve, don't punt**（优雅报错、支持 `--help`、明确退出码、不抛未捕获原始堆栈），且 `SKILL.md` 明确区分“直接执行脚本”与“阅读脚本”。
-- **零残留与纯 Open Spec**：不得残留任何脚手架占位符，不生成冗余说明文档，不私自加入未确认的 **单端扩展**。
+- **Concise and Precise**: Follow the "the model is already smart" principle to strip generic textbook explanations; favor imperative sentences and briefly explain the why behind constraints instead of spamming ALL-CAPS `MUST`/`ALWAYS`; provide a single default path plus necessary exceptions.
+- **Progressive Disclosure and Path Hygiene**: Use forward slashes `/` for all relative links and paths; keep `references/` strictly single-depth (linked directly from `SKILL.md` only, with no cross-links between reference files); include a Table of Contents (TOC) near the top of any reference file over `100` lines; specify in `SKILL.md` when to read each file.
+- **Script Engineering Quality**: If `scripts/` includes executable scripts, follow **Solve, don't punt** (graceful errors, `--help` support, explicit exit codes, no uncaught raw stack traces), and clearly distinguish in `SKILL.md` between running a script directly versus reading it.
+- **Zero Remnants and Pure Open Spec**: Leave no scaffolding placeholders, generate no redundant documentation, and never inject unconfirmed **Host Extensions**.
 
-### 步骤 4：脚本实跑验证与静态自检收尾
+### Step 4: Script Verification and Static Self-Check
 
-1. **脚本实跑验证**：若新建 skill 包含可执行脚本，必须实际运行验证正常路径、`--help` 与异常输入报错及退出码。
-2. **静态检查自检**：对新建目录运行确定性静态检查脚本：
+1. **Script Verification**: If the new skill includes executable scripts, actually run them to verify the happy path, `--help`, error handling on invalid inputs, and exit codes.
+2. **Static Self-Check**: Run the deterministic static check script against the newly created directory:
    ```bash
    node <skill-craft-dir>/scripts/check_skill.mjs <new-skill-dir> --json
    ```
-3. 若发现任何 `Blocker`、`Major` 或非预期 `Minor`，当场修复并复跑自检直至清零。
-4. 按第 5 节“落盘与自检汇报模板”向用户交付产出清单、脚本验证结果与静态检查指标。
+3. Fix any `Blocker`, `Major`, or unexpected `Minor` findings immediately and re-run until clean.
+4. Deliver the file manifest, script verification results, and static check metrics using the Section 5.2 report template.
 
-## 4. 轻量触发样例（按需）
+## 4. Lightweight Trigger Examples
 
-不作为每次新建的默认输出。仅当满足以下任一条件时，在精简结构方案中增设“触发边界校准样例”小节：
+Do not include trigger examples by default on every creation. Add a "Trigger Boundary Calibration Examples" subsection to the concise structural proposal **only** when either condition holds:
 
-1. 用户主动要求提供触发测试样例；
-2. `description` 的适用边界存在明显的过泛（over-trigger）或过窄（under-trigger）争议。
+1. The user explicitly asks for trigger test examples;
+2. The `description` boundary has a clear over-trigger or under-trigger ambiguity.
 
-按需给出 **3–5 个** 紧贴真实语境的样例（覆盖 `should-trigger` 与易混淆的 `should-not-trigger`），每条附一句判定理由。
+Provide **3–5** realistic examples (covering both `should-trigger` and easily confused `should-not-trigger` cases), each with a one-sentence rationale.
 
-## 5. 精简结构方案与自检汇报模板
+## 5. Concise Structural Proposal and Self-Check Report Templates
 
-### 5.1 精简结构方案模板（确认门禁）
+### 5.1 Concise Structural Proposal Template (Confirmation Gate)
 
 ````markdown
-## Create 结构方案：<skill-name>
+## Create Structural Proposal: <skill-name>
 
-### 1. 目标落盘路径
-- **建议路径**：`<explicit-target-dir>`（如与预期不符，请直接指定目标路径）
+### 1. Target Output Path
+- **Suggested path**: `<explicit-target-dir>` (specify a different path if preferred)
 
-### 2. 目录结构与文件分工
-- `<skill-name>/SKILL.md`：<职责与预计体量；若采用单文件结构，简述理由>
-- `<可选 references/...>`：<职责与读取时机；无需则省略>
-- `<可选 scripts/...>`：<确定性脚本职责与运行方式；无需则省略>
+### 2. Directory Layout and File Split
+- `<skill-name>/SKILL.md`: <responsibility and estimated size; if single-file, briefly explain why>
+- `<optional references/...>`: <responsibility and loading trigger; omit if unnecessary>
+- `<optional scripts/...>`: <deterministic script responsibility and invocation; omit if unnecessary>
 
-### 3. Frontmatter 草案（纯 Open Spec）
+### 3. Frontmatter Draft (Pure Open Spec)
 ```yaml
 ---
 name: <skill-name>
-description: >-
-  <第三人称描述 What、When 与排除边界>
+description: <Third-person description of What, When, and exclusion boundaries>
 ---
 ```
 
-### 4. 核心工作流骨架与自由度选择
-- **章节骨架**：<按顺序列出核心章节与步骤>
-- **自由度与护栏**：<说明高/中/低自由度分工、关键确认边界与可核验 DoD>
+### 4. Core Workflow Skeleton and Degrees of Freedom
+- **Section outline**: <ordered list of core sections and steps>
+- **Freedom and guardrails**: <high/medium/low freedom split, key confirmation boundaries, and verifiable DoD>
 
-### 5. 待确认工程项（可选，无则省略）
-- <合并列出 1–3 个影响落盘的工程参数及推荐默认值>
+### 5. Engineering Items to Confirm (optional; omit if none)
+- <1–3 consolidated engineering parameters affecting authoring, with recommended defaults>
 
 ---
-请确认上述方案（或指出需要调整的路径、结构或文案）；确认后再写入文件。
+Please confirm this proposal (or indicate any path, structure, or wording adjustments); files will be written only after confirmation.
 ````
 
-### 5.2 落盘与自检汇报模板
+### 5.2 Authoring and Self-Check Report Template
 
 ```markdown
-## Create 完成与静态自检：<skill-name>
+## Create Completed and Static Self-Check: <skill-name>
 
-### 已落盘文件
-- `<target-dir>/SKILL.md`（正文 X 行，粗估 ~Y tokens）
-- <其余已创建的 references / scripts / assets 文件清单>
+### Files Written
+- `<target-dir>/SKILL.md` (X body lines, ~Y estimated tokens)
+- <list of remaining created references / scripts / assets files>
 
-### 脚本实跑验证
-- <列出实跑命令与退出码结果；无脚本则写“无脚本文件”>
+### Script Verification
+- <commands run and exit code results; write "No script files" if none>
 
-### 静态检查结果
-- **计数**：`Blocker: 0` / `Major: 0` / `Minor: 0` / `Info: n`
-- **结论**：<通过自检；如有用户明确要求保留的 Info 项则如实列出>
+### Static Check Results
+- **Counts**: `Blocker: 0` / `Major: 0` / `Minor: 0` / `Info: n`
+- **Conclusion**: <passed self-check; list any user-approved Info items factually>
 ```

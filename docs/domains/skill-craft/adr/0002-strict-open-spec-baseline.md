@@ -13,5 +13,5 @@ status: accepted
 
 ## Consequences
 
-- 静态检查对非 Open Spec 项采用分层分级：明确反模式文档（如 `README.md`、`CHANGELOG.md`）报 `Major`，其他未知目录/文件（如本仓库的 `tests/` 或 Codex 的 `agents/openai.yaml`）及单端 frontmatter 扩展仅报 `Info` 提示而非阻断。
-- `skill-craft` 自身的“仅显式调用”约束仅通过 `description` 文案表达，不写入 `disable-model-invocation` 等单端字段，确保自身零告警通过纯 Open Spec 检查。
+- 面向其他目标 skill 的校验与产出严格保持纯 **Open Spec** 基准：**静态检查**对非 **Open Spec** 项采用分层分级——明确反模式文档（如 `README.md`、`CHANGELOG.md`）报 `Major`，其他未知目录/文件（如本仓库的 `tests/` 或 Codex 的 `agents/openai.yaml`）及**单端扩展** frontmatter 字段仅报 `Info` 提示而非阻断；新建或改进目标 skill 时不默认产出任何**单端扩展**元数据。
+- 面向 `skill-craft` 自身：因仅依赖 `description` 软约束在实际执行 `/to-spec` 等相邻工作流时仍发生隐式误触发（参见 `docs/adr/0002-multi-host-explicit-invocation-policy.md`），`skill-craft` 自身启用双端硬拦截（`disable-model-invocation: true` 与 `agents/openai.yaml` 中 `policy.allow_implicit_invocation: false`）；对 `skill-craft` 自身运行**静态检查**时通过门禁（`Blocker`/`Major`/`Minor` 均为 `0`），并携带预期的 `Info` 提示（`tests/`、`disable-model-invocation`、`agents/`）。

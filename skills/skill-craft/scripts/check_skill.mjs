@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * check_skill.mjs — 零依赖 Agent Skills Open Spec 静态检查脚本
+ * check_skill.mjs — Zero-dependency Agent Skills Open Spec static check script
  *
- * 运行时要求: Node.js >= 18 ESM，零外部依赖，跨平台兼容 Windows / macOS / Linux。
- * 用法:
+ * Runtime requirement: Node.js >= 18 ESM, zero external dependencies, cross-platform (Windows / macOS / Linux).
+ * Usage:
  *   node scripts/check_skill.mjs <skill-dir> [--json] [--help]
  */
 
@@ -74,19 +74,19 @@ const PLACEHOLDER_PATTERNS = [
   { regex: /\[INSERT\s+[^\]]+\]/i, label: "[INSERT ...]" },
 ];
 
-const USAGE_TEXT = `用法:
+const USAGE_TEXT = `Usage:
   node scripts/check_skill.mjs <skill-dir> [--json] [--help]
 
-参数:
-  <skill-dir>   待检查的 skill 根目录路径（须包含 SKILL.md）
+Arguments:
+  <skill-dir>   Root directory of the skill to check (must contain SKILL.md)
 
-选项:
-  --json        以 JSON 格式输出结构化检查报告
-  --help, -h    显示本帮助信息
+Options:
+  --json        Output the structured check report as JSON
+  --help, -h    Show this help message
 
-退出码:
-  0             目标目录有效且 Blocker 计数为 0（即使存在 Major / Minor / Info）
-  1             存在至少 1 条 Blocker，或 CLI 参数 / 目标路径非法`;
+Exit codes:
+  0             Target directory is valid and Blocker count is 0 (Major / Minor / Info may still be present)
+  1             At least 1 Blocker was found, or CLI arguments / target path are invalid`;
 
 function stripInlineComment(text) {
   let inSingle = false;
@@ -123,7 +123,7 @@ function parseQuotedString(trimmed, lineNo) {
       const ch = trimmed[i];
       if (ch === "\\") {
         if (i + 1 >= trimmed.length) {
-          return { error: { line: lineNo, message: `第 ${lineNo} 行双引号字符串转义未闭合` } };
+          return { error: { line: lineNo, message: `Line ${lineNo}: unclosed escape sequence in double-quoted string` } };
         }
         const next = trimmed[i + 1];
         if (next === "n") result += "\n";
@@ -144,11 +144,11 @@ function parseQuotedString(trimmed, lineNo) {
       i += 1;
     }
     if (!closed) {
-      return { error: { line: lineNo, message: `第 ${lineNo} 行双引号字符串未闭合` } };
+      return { error: { line: lineNo, message: `Line ${lineNo}: unclosed double-quoted string` } };
     }
     const trailing = trimmed.slice(i).trim();
     if (trailing && !trailing.startsWith("#")) {
-      return { error: { line: lineNo, message: `第 ${lineNo} 行双引号字符串后存在多余内容: ${trailing}` } };
+      return { error: { line: lineNo, message: `Line ${lineNo}: unexpected trailing content after double-quoted string: ${trailing}` } };
     }
     return { value: result };
   }
@@ -173,11 +173,11 @@ function parseQuotedString(trimmed, lineNo) {
       i += 1;
     }
     if (!closed) {
-      return { error: { line: lineNo, message: `第 ${lineNo} 行单引号字符串未闭合` } };
+      return { error: { line: lineNo, message: `Line ${lineNo}: unclosed single-quoted string` } };
     }
     const trailing = trimmed.slice(i).trim();
     if (trailing && !trailing.startsWith("#")) {
-      return { error: { line: lineNo, message: `第 ${lineNo} 行单引号字符串后存在多余内容: ${trailing}` } };
+      return { error: { line: lineNo, message: `Line ${lineNo}: unexpected trailing content after single-quoted string: ${trailing}` } };
     }
     return { value: result };
   }
@@ -198,7 +198,7 @@ function coercePlainScalar(text) {
 
 function parseFlowSequence(trimmed, lineNo) {
   if (!trimmed.endsWith("]")) {
-    return { error: { line: lineNo, message: `第 ${lineNo} 行行内列表 '[' 未闭合` } };
+    return { error: { line: lineNo, message: `Line ${lineNo}: unclosed flow sequence '['` } };
   }
   const inner = trimmed.slice(1, -1).trim();
   if (!inner) return { value: [] };
@@ -224,7 +224,7 @@ function parseFlowSequence(trimmed, lineNo) {
     }
   }
   if (inSingle || inDouble) {
-    return { error: { line: lineNo, message: `第 ${lineNo} 行行内列表存在未闭合引号` } };
+    return { error: { line: lineNo, message: `Line ${lineNo}: unclosed quote inside flow sequence` } };
   }
   if (buf.trim() !== "") {
     const parsed = parseInlineScalar(buf.trim(), lineNo);
@@ -236,7 +236,7 @@ function parseFlowSequence(trimmed, lineNo) {
 
 function parseFlowMapping(trimmed, lineNo) {
   if (!trimmed.endsWith("}")) {
-    return { error: { line: lineNo, message: `第 ${lineNo} 行行内映射 '{' 未闭合` } };
+    return { error: { line: lineNo, message: `Line ${lineNo}: unclosed flow mapping '{'` } };
   }
   const inner = trimmed.slice(1, -1).trim();
   if (!inner) return { value: {} };
@@ -261,19 +261,19 @@ function parseFlowMapping(trimmed, lineNo) {
     }
   }
   if (inSingle || inDouble) {
-    return { error: { line: lineNo, message: `第 ${lineNo} 行行内映射存在未闭合引号` } };
+    return { error: { line: lineNo, message: `Line ${lineNo}: unclosed quote inside flow mapping` } };
   }
   if (buf.trim()) entries.push(buf.trim());
 
   for (const entry of entries) {
     const colonIdx = entry.indexOf(":");
     if (colonIdx === -1) {
-      return { error: { line: lineNo, message: `第 ${lineNo} 行行内映射项缺少 ':'` } };
+      return { error: { line: lineNo, message: `Line ${lineNo}: flow mapping entry is missing ':'` } };
     }
     const k = entry.slice(0, colonIdx).trim();
     const vRaw = entry.slice(colonIdx + 1).trim();
     if (!k) {
-      return { error: { line: lineNo, message: `第 ${lineNo} 行行内映射键为空` } };
+      return { error: { line: lineNo, message: `Line ${lineNo}: empty key in flow mapping` } };
     }
     const parsedVal = parseInlineScalar(vRaw, lineNo);
     if (parsedVal.error) return parsedVal;
@@ -332,7 +332,7 @@ function readBlockScalar(lines, startIdx, endIdx, parentIndent, header) {
     if (leading.includes("\t")) {
       const firstTab = leading.indexOf("\t");
       if (blockIndent === null || firstTab < blockIndent) {
-        return { error: { line: lineNo, message: `第 ${lineNo} 行块字符串缩进使用了非法 Tab 字符` } };
+        return { error: { line: lineNo, message: `Line ${lineNo}: illegal tab character in block scalar indentation` } };
       }
     }
 
@@ -342,7 +342,7 @@ function readBlockScalar(lines, startIdx, endIdx, parentIndent, header) {
       return {
         error: {
           line: lineNo,
-          message: `第 ${lineNo} 行块字符串缩进不足（期望至少 ${blockIndent} 个空格，实际 ${spaces} 个）`,
+          message: `Line ${lineNo}: insufficient indentation in block scalar (expected at least ${blockIndent} spaces, got ${spaces})`,
         },
       };
     }
@@ -442,8 +442,9 @@ function readBlockScalar(lines, startIdx, endIdx, parentIndent, header) {
 }
 
 /**
- * 零依赖 YAML frontmatter 解析器
- * 支持：单/双引号标量、| / |- / > / >- 多行块、一层嵌套映射（如 metadata）、简单列表与 LF/CRLF。
+ * Zero-dependency YAML frontmatter parser.
+ * Supports: single/double-quoted scalars, | / |- / > / >- multiline blocks,
+ * 1-level nested mappings (e.g. metadata), simple sequences, and LF/CRLF line endings.
  */
 export function parseFrontmatter(rawContent) {
   const normalized = rawContent.charCodeAt(0) === 0xfeff ? rawContent.slice(1) : rawContent;
@@ -452,7 +453,7 @@ export function parseFrontmatter(rawContent) {
   if (lines.length === 0 || !/^---[ \t]*$/.test(lines[0])) {
     return {
       ok: false,
-      error: { line: 1, message: "SKILL.md 必须以第 1 行的 '---' YAML frontmatter 分隔符开头" },
+      error: { line: 1, message: "SKILL.md must begin with a '---' YAML frontmatter delimiter on line 1" },
       lines,
     };
   }
@@ -468,7 +469,7 @@ export function parseFrontmatter(rawContent) {
   if (closeIdx === -1) {
     return {
       ok: false,
-      error: { line: 1, message: "YAML frontmatter 缺少闭合分隔符 '---'（起始于第 1 行）" },
+      error: { line: 1, message: "YAML frontmatter is missing closing '---' delimiter (opened on line 1)" },
       lines,
     };
   }
@@ -490,7 +491,7 @@ export function parseFrontmatter(rawContent) {
     if (/^\t/.test(line)) {
       return {
         ok: false,
-        error: { line: lineNo, message: `第 ${lineNo} 行 frontmatter 不允许使用 Tab 缩进` },
+        error: { line: lineNo, message: `Line ${lineNo}: tab indentation is not allowed in frontmatter` },
         lines,
       };
     }
@@ -498,7 +499,7 @@ export function parseFrontmatter(rawContent) {
     if (/^ +/.test(line)) {
       return {
         ok: false,
-        error: { line: lineNo, message: `第 ${lineNo} 行存在意外缩进（缺少上级键）` },
+        error: { line: lineNo, message: `Line ${lineNo}: unexpected indentation (missing parent key)` },
         lines,
       };
     }
@@ -506,7 +507,7 @@ export function parseFrontmatter(rawContent) {
     if (/^-(\s|$)/.test(line)) {
       return {
         ok: false,
-        error: { line: lineNo, message: `第 ${lineNo} 行 frontmatter 顶层必须是键值映射而非列表` },
+        error: { line: lineNo, message: `Line ${lineNo}: top-level frontmatter must be a key-value mapping, not a sequence` },
         lines,
       };
     }
@@ -515,7 +516,7 @@ export function parseFrontmatter(rawContent) {
     if (!keyMatch) {
       return {
         ok: false,
-        error: { line: lineNo, message: `第 ${lineNo} 行 YAML 语法错误，无法解析为 'key: value' 映射项` },
+        error: { line: lineNo, message: `Line ${lineNo}: YAML syntax error; could not parse as a 'key: value' mapping entry` },
         lines,
       };
     }
@@ -526,7 +527,7 @@ export function parseFrontmatter(rawContent) {
     if (Object.prototype.hasOwnProperty.call(data, key)) {
       return {
         ok: false,
-        error: { line: lineNo, message: `第 ${lineNo} 行 frontmatter 键 '${key}' 重复定义` },
+        error: { line: lineNo, message: `Line ${lineNo}: duplicate frontmatter key '${key}'` },
         lines,
       };
     }
@@ -565,7 +566,7 @@ export function parseFrontmatter(rawContent) {
       if (/^\t/.test(nextLine)) {
         return {
           ok: false,
-          error: { line: nextLineNo, message: `第 ${nextLineNo} 行缩进使用了非法 Tab 字符` },
+          error: { line: nextLineNo, message: `Line ${nextLineNo}: illegal tab character in indentation` },
           lines,
         };
       }
@@ -590,14 +591,14 @@ export function parseFrontmatter(rawContent) {
             continue;
           }
           if (/^\t/.test(l)) {
-            return { ok: false, error: { line: curLineNo, message: `第 ${curLineNo} 行缩进使用了非法 Tab 字符` }, lines };
+            return { ok: false, error: { line: curLineNo, message: `Line ${curLineNo}: illegal tab character in indentation` }, lines };
           }
           const ind = l.match(/^( *)/)[1].length;
           if (ind === 0) break;
           if (ind !== childIndent) {
             return {
               ok: false,
-              error: { line: curLineNo, message: `第 ${curLineNo} 行列表项缩进不一致（期望 ${childIndent}，实际 ${ind}）` },
+              error: { line: curLineNo, message: `Line ${curLineNo}: inconsistent sequence item indentation (expected ${childIndent}, got ${ind})` },
               lines,
             };
           }
@@ -605,7 +606,7 @@ export function parseFrontmatter(rawContent) {
           if (!itemMatch) {
             return {
               ok: false,
-              error: { line: curLineNo, message: `第 ${curLineNo} 行列表语法错误，缺少 '-' 前缀` },
+              error: { line: curLineNo, message: `Line ${curLineNo}: sequence syntax error; missing '-' prefix` },
               lines,
             };
           }
@@ -630,7 +631,7 @@ export function parseFrontmatter(rawContent) {
           continue;
         }
         if (/^\t/.test(l)) {
-          return { ok: false, error: { line: curLineNo, message: `第 ${curLineNo} 行缩进使用了非法 Tab 字符` }, lines };
+          return { ok: false, error: { line: curLineNo, message: `Line ${curLineNo}: illegal tab character in indentation` }, lines };
         }
         const ind = l.match(/^( *)/)[1].length;
         if (ind === 0) break;
@@ -639,7 +640,7 @@ export function parseFrontmatter(rawContent) {
             ok: false,
             error: {
               line: curLineNo,
-              message: `第 ${curLineNo} 行嵌套映射缩进错误（期望 ${childIndent} 个空格，实际 ${ind} 个）`,
+              message: `Line ${curLineNo}: invalid nested mapping indentation (expected ${childIndent} spaces, got ${ind})`,
             },
             lines,
           };
@@ -649,7 +650,7 @@ export function parseFrontmatter(rawContent) {
         if (!subMatch) {
           return {
             ok: false,
-            error: { line: curLineNo, message: `第 ${curLineNo} 行嵌套映射语法错误，无法解析为 'key: value'` },
+            error: { line: curLineNo, message: `Line ${curLineNo}: nested mapping syntax error; could not parse as 'key: value'` },
             lines,
           };
         }
@@ -701,7 +702,7 @@ export function parseFrontmatter(rawContent) {
         if (/^\t/.test(contLine)) {
           return {
             ok: false,
-            error: { line: nextIdx + 1, message: `第 ${nextIdx + 1} 行缩进使用了非法 Tab 字符` },
+            error: { line: nextIdx + 1, message: `Line ${nextIdx + 1}: illegal tab character in indentation` },
             lines,
           };
         }
@@ -711,7 +712,7 @@ export function parseFrontmatter(rawContent) {
         if (/^[A-Za-z0-9_.-]+[ \t]*:(\s|$)/.test(contText) || /^-(\s|$)/.test(contText)) {
           return {
             ok: false,
-            error: { line: nextIdx + 1, message: `第 ${nextIdx + 1} 行存在意外缩进的映射/列表项` },
+            error: { line: nextIdx + 1, message: `Line ${nextIdx + 1}: unexpected indented mapping or sequence item` },
             lines,
           };
         }
@@ -728,7 +729,7 @@ export function parseFrontmatter(rawContent) {
   if (!hasAnyKey) {
     return {
       ok: false,
-      error: { line: 1, message: "YAML frontmatter 为空，必须包含键值映射（至少包含 name 与 description）" },
+      error: { line: 1, message: "YAML frontmatter is empty; it must contain a key-value mapping (at least 'name' and 'description')" },
       lines,
     };
   }
@@ -791,7 +792,7 @@ function scanPlaceholdersInText(text, file, startLine, isMarkdownBody, findings)
           severity: "Major",
           file,
           line: lineNo,
-          message: `检测到未替换的脚手架占位符 (${label})`,
+          message: `Unreplaced scaffolding placeholder detected (${label})`,
         });
         break;
       }
@@ -955,7 +956,7 @@ function extractBareBackslashPaths(line) {
   // Catch relative Windows backslash paths even when written in plain prose outside backticks/links
   const stripped = line.replace(/`[^`]*`/g, "").replace(/!?\[[^\]]*\]\([^)]+\)/g, "");
   const results = [];
-  const regex = /(?:^|[\s(（])((?:\.{1,2}\\[^\s'"`()<>|，。；：]+|(?:references|scripts|assets)\\[^\s'"`()<>|，。；：]+))/g;
+  const regex = /(?:^|[\s(\uff08])((?:\.{1,2}\\[^\s'"`()<>|\uff0c\u3002\uff1b\uff1a]+|(?:references|scripts|assets)\\[^\s'"`()<>|\uff0c\u3002\uff1b\uff1a]+))/g;
   let match;
   while ((match = regex.exec(stripped)) !== null) {
     const token = match[1].replace(/[.,;:!?]+$/, "");
@@ -989,10 +990,10 @@ function hasTableOfContents(lines) {
   const head = lines.slice(0, 40);
   let anchorLinkCount = 0;
   for (const line of head) {
-    if (/^#{1,6}\s*(?:目录|章节导航|内容导航|导航|table\s+of\s+contents|contents|toc)\b/i.test(line.trim())) {
+    if (/^#{1,6}\s*(?:\u76ee\u5f55|\u7ae0\u8282\u5bfc\u822a|\u5185\u5bb9\u5bfc\u822a|\u5bfc\u822a|table\s+of\s+contents|contents|toc)\b/i.test(line.trim())) {
       return true;
     }
-    if (/^\s*(?:\*\*|>\s*\*\*|>\s*)(?:目录|章节导航|table\s+of\s+contents|contents|toc)(?:\*\*|[:：])/i.test(line)) {
+    if (/^\s*(?:\*\*|>\s*\*\*|>\s*)(?:\u76ee\u5f55|\u7ae0\u8282\u5bfc\u822a|table\s+of\s+contents|contents|toc)(?:\*\*|[:\uff1a])/i.test(line)) {
       return true;
     }
     const anchorMatches = line.match(/\[[^\]]+\]\(#[^)]+\)/g);
@@ -1073,7 +1074,7 @@ function scanMarkdownLinksAndPaths({
             severity: "Major",
             file: currentFileRel,
             line: lineNo,
-            message: `相对路径 '${rawTarget}' 使用了 Windows 反斜杠 '\\'，请统一改用正斜杠 '/'`,
+            message: `Relative path '${rawTarget}' uses Windows backslash '\\'; use forward slash '/' instead`,
           },
           `windows-backslash-path:${lineNo}:${rawTarget}`
         );
@@ -1093,7 +1094,7 @@ function scanMarkdownLinksAndPaths({
             severity: "Blocker",
             file: currentFileRel,
             line: lineNo,
-            message: `相对路径目标不存在: '${rawTarget}'`,
+            message: `Relative path target does not exist: '${rawTarget}'`,
           },
           `broken-relative-link:${lineNo}:${resolvedInfo.posixTarget}`
         );
@@ -1109,7 +1110,7 @@ function scanMarkdownLinksAndPaths({
               severity: "Major",
               file: currentFileRel,
               line: lineNo,
-              message: `违反一层引用深度：'${currentFileRel}' 引用了另一个参考文件 '${targetRel}'（应由 SKILL.md 直接引用）`,
+              message: `Single-depth reference violation: '${currentFileRel}' references another reference file '${targetRel}' (must be linked directly from SKILL.md)`,
             },
             `nested-reference:${lineNo}:${targetRel}`
           );
@@ -1139,7 +1140,7 @@ export function checkSkill(skillDirInput) {
     return {
       ioError: {
         code: "IO_ERROR",
-        message: `无法读取目录 ${resolvedDir}: ${err.message}`,
+        message: `Failed to read directory ${resolvedDir}: ${err.message}`,
       },
     };
   }
@@ -1154,7 +1155,7 @@ export function checkSkill(skillDirInput) {
     return {
       ioError: {
         code: "IO_ERROR",
-        message: `无法遍历目录 ${resolvedDir}: ${err.message}`,
+        message: `Failed to traverse directory ${resolvedDir}: ${err.message}`,
       },
     };
   }
@@ -1191,17 +1192,17 @@ export function checkSkill(skillDirInput) {
         severity: "Major",
         file: entryName,
         line: null,
-        message: `根目录存在反模式冗余文档: ${entryName}（Open Spec 建议仅保留供 Agent 消费的文件）`,
+        message: `Disallowed auxiliary documentation at root: ${entryName} (Open Spec recommends keeping only agent-consumed files)`,
       });
       continue;
     }
 
     const isDir = entry.isDirectory();
-    let detail = isDir ? `非 Open Spec 标准目录: ${entryName}/` : `非 Open Spec 标准文件: ${entryName}`;
+    let detail = isDir ? `Non-Open Spec root directory: ${entryName}/` : `Non-Open Spec root file: ${entryName}`;
     if (isDir && entryName === "agents") {
       const openaiYaml = path.join(resolvedDir, "agents", "openai.yaml");
       if (fs.existsSync(openaiYaml)) {
-        detail = `非 Open Spec 标准目录: agents/（检测到 OpenAI Codex 单端扩展 agents/openai.yaml）`;
+        detail = `Non-Open Spec root directory: agents/ (detected OpenAI Codex host extension agents/openai.yaml)`;
       }
     }
     findings.push({
@@ -1221,7 +1222,7 @@ export function checkSkill(skillDirInput) {
       severity: "Blocker",
       file: "SKILL.md",
       line: null,
-      message: "目标根目录缺少必填文件 SKILL.md（文件名须严格大写）",
+      message: "Required file SKILL.md is missing from the target root directory (filename must be exact uppercase)",
     });
   } else {
     let rawSkillMd;
@@ -1231,7 +1232,7 @@ export function checkSkill(skillDirInput) {
       return {
         ioError: {
           code: "IO_ERROR",
-          message: `无法读取 SKILL.md: ${err.message}`,
+          message: `Failed to read SKILL.md: ${err.message}`,
         },
       };
     }
@@ -1258,7 +1259,7 @@ export function checkSkill(skillDirInput) {
           severity: "Major",
           file: "SKILL.md",
           line: fm.bodyStartLine,
-          message: `SKILL.md 正文共 ${metrics.skillMdBodyLines} 行（>= 500 行上限），建议按渐进式披露拆入 references/`,
+          message: `SKILL.md body has ${metrics.skillMdBodyLines} lines (>= 500-line limit); split details into references/ via progressive disclosure`,
         });
       } else if (metrics.skillMdBodyLines >= 301) {
         findings.push({
@@ -1266,7 +1267,7 @@ export function checkSkill(skillDirInput) {
           severity: "Minor",
           file: "SKILL.md",
           line: fm.bodyStartLine,
-          message: `SKILL.md 正文共 ${metrics.skillMdBodyLines} 行（301–499 行提醒区间），可评估将低频细节拆入 references/`,
+          message: `SKILL.md body has ${metrics.skillMdBodyLines} lines (301-499 line advisory range); consider moving low-frequency details into references/`,
         });
       }
 
@@ -1276,7 +1277,7 @@ export function checkSkill(skillDirInput) {
           severity: "Major",
           file: "SKILL.md",
           line: fm.bodyStartLine,
-          message: `SKILL.md 正文粗估 ~${metrics.estimatedBodyTokens} tokens（>= 5,000 tokens 上限），请精简或拆入 references/`,
+          message: `SKILL.md body is estimated at ~${metrics.estimatedBodyTokens} tokens (>= 5,000-token limit); trim or split into references/`,
         });
       }
 
@@ -1291,7 +1292,7 @@ export function checkSkill(skillDirInput) {
             severity: "Info",
             file: "SKILL.md",
             line: keyLines[key] ?? 1,
-            message: `检测到单端扩展 frontmatter 字段 '${key}'（非纯 Open Spec 标准键，其他宿主可能忽略或拒绝）`,
+            message: `Host-extension frontmatter key '${key}' detected (non-Open Spec key; other hosts may ignore or reject it)`,
           });
         } else {
           findings.push({
@@ -1299,7 +1300,7 @@ export function checkSkill(skillDirInput) {
             severity: "Major",
             file: "SKILL.md",
             line: keyLines[key] ?? 1,
-            message: `未知的 frontmatter 字段 '${key}'（不属于 Open Spec 标准键或已知单端扩展）`,
+            message: `Unknown frontmatter key '${key}' (neither an Open Spec standard key nor a known host extension)`,
           });
         }
       }
@@ -1311,7 +1312,7 @@ export function checkSkill(skillDirInput) {
           severity: "Blocker",
           file: "SKILL.md",
           line: keyLines.name ?? 1,
-          message: "frontmatter 缺少必填字段 'name' 或其值不是非空字符串",
+          message: "Frontmatter is missing required field 'name' or its value is not a non-empty string",
         });
       } else {
         const nameStr = data.name.trim();
@@ -1325,7 +1326,7 @@ export function checkSkill(skillDirInput) {
             severity: "Blocker",
             file: "SKILL.md",
             line: keyLines.name,
-            message: `name '${nameStr}' 不合规：须为 1–64 字符，仅包含小写字母、数字和单个连字符，且不得以 '-' 开头或结尾`,
+            message: `Invalid name '${nameStr}': must be 1-64 characters using lowercase letters, digits, and single hyphens, without leading or trailing '-'`,
           });
         }
 
@@ -1335,7 +1336,7 @@ export function checkSkill(skillDirInput) {
             severity: "Blocker",
             file: "SKILL.md",
             line: keyLines.name,
-            message: `name '${nameStr}' 与父目录名 '${dirBasename}' 不一致`,
+            message: `name '${nameStr}' does not match parent directory name '${dirBasename}'`,
           });
         }
 
@@ -1347,7 +1348,7 @@ export function checkSkill(skillDirInput) {
             severity: "Major",
             file: "SKILL.md",
             line: keyLines.name,
-            message: `name '${nameStr}' 包含保留词 '${hitWord}'`,
+            message: `name '${nameStr}' contains reserved word '${hitWord}'`,
           });
         }
       }
@@ -1363,7 +1364,7 @@ export function checkSkill(skillDirInput) {
           severity: "Blocker",
           file: "SKILL.md",
           line: keyLines.description ?? 1,
-          message: "frontmatter 缺少必填字段 'description' 或其值不是非空字符串",
+          message: "Frontmatter is missing required field 'description' or its value is not a non-empty string",
         });
       } else {
         const desc = data.description.trim();
@@ -1373,7 +1374,7 @@ export function checkSkill(skillDirInput) {
             severity: "Blocker",
             file: "SKILL.md",
             line: keyLines.description,
-            message: `description 长度为 ${desc.length} 字符，超过 1,024 字符上限`,
+            message: `description length is ${desc.length} characters, exceeding the 1,024-character limit`,
           });
         }
         if (desc.includes("<") || desc.includes(">")) {
@@ -1382,7 +1383,7 @@ export function checkSkill(skillDirInput) {
             severity: "Major",
             file: "SKILL.md",
             line: keyLines.description,
-            message: "description 不得包含尖括号 '<' 或 '>'",
+            message: "description must not contain angle brackets '<' or '>'",
           });
         }
       }
@@ -1398,10 +1399,10 @@ export function checkSkill(skillDirInput) {
             line: keyLines.compatibility,
             message:
               typeof compat !== "string"
-                ? "compatibility 必须为字符串"
+                ? "compatibility must be a string"
                 : compat.trim().length === 0
-                  ? "compatibility 不能为空字符串"
-                  : `compatibility 长度为 ${compat.length} 字符，超过 500 字符上限`,
+                  ? "compatibility must not be an empty string"
+                  : `compatibility length is ${compat.length} characters, exceeding the 500-character limit`,
           });
         }
       }
@@ -1433,7 +1434,7 @@ export function checkSkill(skillDirInput) {
             severity: "Major",
             file: refRel,
             line: null,
-            message: `孤儿参考文件：'${refRel}' 未被 SKILL.md 直接引用`,
+            message: `Orphan reference file: '${refRel}' is not directly referenced by SKILL.md`,
           });
         }
 
@@ -1445,7 +1446,7 @@ export function checkSkill(skillDirInput) {
             return {
               ioError: {
                 code: "IO_ERROR",
-                message: `无法读取参考文件 ${refRel}: ${err.message}`,
+                message: `Failed to read reference file ${refRel}: ${err.message}`,
               },
             };
           }
@@ -1474,7 +1475,7 @@ export function checkSkill(skillDirInput) {
               severity: "Minor",
               file: refRel,
               line: 1,
-              message: `长参考文件 '${refRel}' 共 ${refLines.length} 行（> 100 行），前 40 行未检测到目录或章节导航`,
+              message: `Long reference file '${refRel}' has ${refLines.length} lines (> 100 lines) with no Table of Contents detected in the first 40 lines`,
             });
           }
         }
@@ -1487,7 +1488,7 @@ export function checkSkill(skillDirInput) {
             severity: "Info",
             file: resRel,
             line: null,
-            message: `资源文件 '${resRel}' 未被 SKILL.md 直接提及（如为脚本内部辅助模块可忽略）`,
+            message: `Resource file '${resRel}' is not directly mentioned in SKILL.md (ignore if it is an internal helper module)`,
           });
         }
       }
@@ -1527,20 +1528,20 @@ function formatHumanReport(report) {
   const lines = [];
   const status = report.passed ? "PASS" : "FAIL";
   lines.push(`Skill Static Check [${status}]`);
-  lines.push(`目录: ${report.skillDir}`);
-  lines.push(`名称: ${report.name ?? "(未解析)"}`);
+  lines.push(`Directory: ${report.skillDir}`);
+  lines.push(`Name: ${report.name ?? "(unresolved)"}`);
   lines.push(
-    `指标: SKILL.md 共 ${report.metrics.skillMdTotalLines} 行（正文 ${report.metrics.skillMdBodyLines} 行，粗估 ~${report.metrics.estimatedBodyTokens} tokens）| references: ${report.metrics.referenceFiles}, scripts: ${report.metrics.scriptFiles}, assets: ${report.metrics.assetFiles}`
+    `Metrics: SKILL.md ${report.metrics.skillMdTotalLines} total lines (${report.metrics.skillMdBodyLines} body lines, ~${report.metrics.estimatedBodyTokens} estimated tokens) | references: ${report.metrics.referenceFiles}, scripts: ${report.metrics.scriptFiles}, assets: ${report.metrics.assetFiles}`
   );
   lines.push(
-    `统计: Blocker=${report.counts.Blocker}, Major=${report.counts.Major}, Minor=${report.counts.Minor}, Info=${report.counts.Info}`
+    `Counts: Blocker=${report.counts.Blocker}, Major=${report.counts.Major}, Minor=${report.counts.Minor}, Info=${report.counts.Info}`
   );
 
   if (report.findings.length === 0) {
-    lines.push("发现: 无告警，完全符合 Open Spec 静态检查。");
+    lines.push("Findings: None — passes Open Spec static checks.");
   } else {
     lines.push("");
-    lines.push("发现列表:");
+    lines.push("Findings:");
     for (const f of report.findings) {
       const loc = f.line !== null ? `${f.file}:${f.line}` : f.file;
       lines.push(`  [${f.severity}] (${f.rule}) ${loc} — ${f.message}`);
@@ -1553,7 +1554,7 @@ function outputCliError(code, message, jsonMode) {
   if (jsonMode) {
     process.stdout.write(`${JSON.stringify({ error: { code, message }, passed: false }, null, 2)}\n`);
   } else {
-    process.stderr.write(`错误 [${code}]: ${message}\n`);
+    process.stderr.write(`Error [${code}]: ${message}\n`);
     if (code === "INVALID_ARGS" || code === "UNKNOWN_OPTION") {
       process.stderr.write(`\n${USAGE_TEXT}\n`);
     }
@@ -1571,7 +1572,7 @@ export function runCli(argv) {
     } else if (arg === "--json") {
       // handled
     } else if (arg.startsWith("-")) {
-      outputCliError("UNKNOWN_OPTION", `未知选项: ${arg}`, jsonMode);
+      outputCliError("UNKNOWN_OPTION", `Unknown option: ${arg}`, jsonMode);
       return 1;
     } else {
       positional.push(arg);
@@ -1584,12 +1585,12 @@ export function runCli(argv) {
   }
 
   if (positional.length === 0) {
-    outputCliError("INVALID_ARGS", "缺少必填参数 <skill-dir>", jsonMode);
+    outputCliError("INVALID_ARGS", "Missing required argument <skill-dir>", jsonMode);
     return 1;
   }
 
   if (positional.length > 1) {
-    outputCliError("INVALID_ARGS", `仅接受 1 个 <skill-dir> 参数，实际收到 ${positional.length} 个`, jsonMode);
+    outputCliError("INVALID_ARGS", `Expected exactly 1 <skill-dir> argument, received ${positional.length}`, jsonMode);
     return 1;
   }
 
@@ -1599,15 +1600,15 @@ export function runCli(argv) {
     stat = fs.statSync(targetPath);
   } catch (err) {
     if (err && (err.code === "ENOENT" || err.code === "ENOTDIR")) {
-      outputCliError("PATH_NOT_FOUND", `目标路径不存在: ${targetPath}`, jsonMode);
+      outputCliError("PATH_NOT_FOUND", `Target path does not exist: ${targetPath}`, jsonMode);
     } else {
-      outputCliError("IO_ERROR", `无法访问目标路径 ${targetPath}: ${err.message}`, jsonMode);
+      outputCliError("IO_ERROR", `Failed to access target path ${targetPath}: ${err.message}`, jsonMode);
     }
     return 1;
   }
 
   if (!stat.isDirectory()) {
-    outputCliError("NOT_A_DIRECTORY", `目标路径不是目录: ${targetPath}`, jsonMode);
+    outputCliError("NOT_A_DIRECTORY", `Target path is not a directory: ${targetPath}`, jsonMode);
     return 1;
   }
 
@@ -1634,7 +1635,7 @@ if (isMain) {
     process.exit(code);
   } catch (err) {
     const jsonMode = process.argv.slice(2).includes("--json");
-    outputCliError("IO_ERROR", `执行静态检查时发生异常: ${err instanceof Error ? err.message : String(err)}`, jsonMode);
+    outputCliError("IO_ERROR", `Unexpected error while running static check: ${err instanceof Error ? err.message : String(err)}`, jsonMode);
     process.exit(1);
   }
 }
