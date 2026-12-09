@@ -1,12 +1,20 @@
 ---
 name: to-tickets
-description: Break a local plan, local spec, or the current conversation into dependency-ordered local Markdown tickets (one file per ticket with static id/title/depends_on frontmatter). Pure local and self-contained. Use ONLY when the user explicitly invokes to-tickets by name (e.g. /to-tickets or $to-tickets).
+description: Break a local plan, local spec, or the current conversation into dependency-ordered local Markdown tickets (one file per ticket with static id/title/depends_on frontmatter). Supports an explicit auto mode (auto or --auto argument) to skip the routine breakdown quiz while preserving all input gates, overwrite protection, and self-checks. Pure local and self-contained. Use ONLY when the user explicitly invokes to-tickets by name (e.g. /to-tickets, $to-tickets, /to-tickets auto, or $to-tickets --auto).
 disable-model-invocation: true
 ---
 
 # To Tickets
 
 Break a local plan, a local spec, or the current conversation into standalone local Markdown **Tickets** in topological dependency order. Pure local and self-contained: never fetch remote URLs, publish to external trackers, or depend on other skills.
+
+## Execution Modes
+
+- **Default (interactive) mode**: active whenever neither `auto` nor `--auto` is passed. All steps and interactive confirmations run unchanged.
+- **Auto mode**: active **only** when the invocation arguments contain the standalone token `auto` or `--auto` (case-insensitive, in any position — e.g. `/to-tickets auto path/to/spec.md` or `$to-tickets path/to/spec.md --auto`; never match substrings inside file paths or filenames).
+  - **Never activate implicitly** from natural language in the conversation context.
+  - **What auto mode skips**: only the routine pre-write breakdown quiz in Step 3.
+  - **Hard-stop gates that remain strictly enforced in auto mode**: remote-link/external-issue refusal and unsettled-plan/blocking-ambiguity stop under `Inputs`, existing-ticket protection (**Overwrite / Append / Relocate**) in Step 5, and stopping on unresolvable self-check conflicts in Step 6.
 
 ## Inputs
 
@@ -15,8 +23,8 @@ Accept exactly two inputs:
 1. the current conversation, or
 2. a local file path (plan or spec) — read its full contents yourself.
 
-- **Remote links / external issues:** explain the pure-local boundary, decline, and instruct the user to download or export the material to a local Markdown file first.
-- **Unsettled plan:** if the underlying plan is not settled yet — or if drafting surfaces a blocking ambiguity or contradiction that prevents defining slice boundaries or **Blocking Edges** — say so and stop. Do not run a requirements interview or draft a spec (`grill-x` and `to-spec` own that).
+- **Remote links / external issues (hard-stop gate in both default and auto modes):** explain the pure-local boundary, decline, and instruct the user to download or export the material to a local Markdown file first.
+- **Unsettled plan (hard-stop gate in both default and auto modes):** if the underlying plan is not settled yet — or if drafting surfaces a blocking ambiguity or contradiction that prevents defining slice boundaries or **Blocking Edges** — say so and stop. Do not run a requirements interview or draft a spec (`grill-x` and `to-spec` own that).
 
 ## Process
 
@@ -45,17 +53,18 @@ If individual batches cannot stay green alone, keep the sequence, note in the bo
 
 **Blocking Edges and Frontier.** Declare a **Blocking Edge** only where one **Ticket** genuinely gates another. **Tickets** with no blockers form the initial **Frontier** and can start in parallel.
 
-### 3. Quiz the user before writing
+### 3. Quiz the user before writing (Skipped in Auto Mode)
 
-Before writing any file, present the proposed breakdown as a numbered list in topological order (blockers first), showing `id`, `title`, `depends_on`, and the end-to-end behavior delivered.
+- *Default mode*: before writing any file, present the proposed breakdown as a numbered list in topological order (blockers first), showing `id`, `title`, `depends_on`, and the end-to-end behavior delivered.
 
-Ask:
+  Ask:
 
-- Is the granularity right — too coarse or too fine?
-- Is every **Blocking Edge** genuinely gating?
-- Should any **Tickets** be merged or split further?
+  - Is the granularity right — too coarse or too fine?
+  - Is every **Blocking Edge** genuinely gating?
+  - Should any **Tickets** be merged or split further?
 
-If the target directory (step 4) or existing-file handling (step 5) also needs user confirmation and is already known, you may bundle those questions into this turn. Iterate until the user explicitly approves; never write on silent or implied approval.
+  If the target directory (step 4) or existing-file handling (step 5) also needs user confirmation and is already known, you may bundle those questions into this turn. Iterate until the user explicitly approves; never write on silent or implied approval.
+- *Auto mode*: skip this interactive quiz and proceed directly to Step 4. The full topological breakdown summary will be reported in your final reply after writing in Step 6.
 
 ### 4. Resolve the target directory
 
@@ -63,12 +72,16 @@ Resolve the output directory in strict priority order:
 
 1. an output path explicitly given in this invocation;
 2. inferred from the input spec path together with the **Entry File** (`AGENTS.md` or `CLAUDE.md`) and repo layout — e.g. `<dir>/spec.md` with a sibling `tickets/` convention resolves to `<dir>/tickets/`;
-3. a default path or pattern declared in the **Entry File** — if it contains placeholders (e.g. `specs/<id>-<type>-<slug>/tickets/`) and no concrete directory exists yet, confirm the concrete name before writing;
-4. otherwise ask the user, recommending the repo's existing `specs/` naming style or `specs/<feature-slug>/tickets/` if none exists. Never recommend `.scratch/`.
+3. a default path or pattern declared in the **Entry File** — if it contains placeholders (e.g. `specs/<id>-<type>-<slug>/tickets/`) and no concrete directory exists yet:
+   - *Default mode*: confirm the concrete name before writing;
+   - *Auto mode*: instantiate the placeholders automatically using the topic/feature slug (never write to `.scratch/`);
+4. otherwise:
+   - *Default mode*: ask the user, recommending the repo's existing `specs/` naming style or `specs/<feature-slug>/tickets/` if none exists. Never recommend `.scratch/`.
+   - *Auto mode*: instantiate a concrete directory automatically — match the repo's existing `specs/` naming style if one exists, otherwise default to `specs/<feature-slug>/tickets/`. Never write to `.scratch/`.
 
-### 5. Handle existing tickets in the target directory
+### 5. Handle existing tickets in the target directory (Hard-Stop Gate)
 
-Check whether the target directory already contains ticket files (`<NN>-<slug>.md`). If non-empty, pause and offer exactly three options:
+Check whether the target directory already contains ticket files (`<NN>-<slug>.md`). This is a **hard-stop gate in both default and auto modes**: if non-empty, always pause and offer exactly three options:
 
 1. **Overwrite** — clear and replace existing tickets;
 2. **Append** — read existing `id`s and titles, number new tickets from max `id` + 1, and allow `depends_on` to reference existing `id`s;
@@ -78,14 +91,15 @@ If existing tickets show progress — checked acceptance items (`- [x]`) or a pr
 
 ### 6. Self-check, then write
 
-Verify the entire approved set before writing:
+Verify the entire set before writing:
 
 - `id`s are unique and ordered topologically (blockers first);
 - every `depends_on` target exists (within the new set on overwrite, or existing ∪ new on append);
 - the dependency graph is a DAG (no cycles);
 - every file conforms to the **Ticket file contract** below.
 
-If any check fails, do not write any file — report the issue and resolve it with the user first. Once all checks pass, write the files and report each written path on its own line.
+- *Default mode*: if any check fails, do not write any file — report the issue and resolve it with the user first. Once all checks pass, write the files and report each written path on its own line.
+- *Auto mode*: if any check fails, fix the issue in memory and re-run the full self-check before writing; only if an unresolvable conflict remains, stop immediately and report it — never write failing **Tickets** to disk. Once all checks pass, write the files directly and report the full set in topological order in your final reply: each **Ticket**'s `id`, `title`, `depends_on`, end-to-end behavior summary, and written file path.
 
 ## Ticket file contract
 
