@@ -14,8 +14,18 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 // naming, and transcript rendering live here.
 const BACKENDS = {
   'claude-code': {
-    aliases: ['claude-code', 'claude', 'cc'],
+    aliases: ['claude-code', 'claude code', 'claude', 'cc'],
     script: path.join(HERE, 'claude-code.mjs'),
+    transcriptFlags: ['--no-tools', '--no-meta'],
+  },
+  antigravity: {
+    aliases: ['antigravity', 'agy'],
+    script: path.join(HERE, 'antigravity.mjs'),
+    transcriptFlags: ['--no-tools', '--no-meta'],
+  },
+  codex: {
+    aliases: ['codex', 'codex-cli'],
+    script: path.join(HERE, 'codex.mjs'),
     transcriptFlags: ['--no-tools', '--no-meta'],
   },
 };
@@ -27,6 +37,8 @@ const USAGE = `export — write the canonical session-log export bundle
 usage: node export.mjs <backend> <locator> [options]
 
 backend     claude-code (aliases: claude, cc)
+            antigravity (aliases: agy)
+            codex (aliases: codex-cli)
 locator     a session log path, or "current" for the invoking session
 views       summary, transcript, user, tools, usage
 
@@ -67,8 +79,9 @@ function parseCli(argv) {
 }
 
 function backendEntry(name) {
+  const lower = String(name || '').toLowerCase();
   for (const [key, entry] of Object.entries(BACKENDS))
-    if (entry.aliases.includes(name)) return { key, ...entry };
+    if (entry.aliases.includes(lower)) return { key, ...entry };
   return null;
 }
 
@@ -114,7 +127,7 @@ if (!backendArg || !locator) die('usage: node export.mjs <backend> <locator> [op
 if (extra.length) die(`unexpected argument "${extra[0]}"`);
 
 const backend = backendEntry(backendArg);
-if (!backend) die(`unknown backend "${backendArg}" — supported: claude-code`);
+if (!backend) die(`unknown backend "${backendArg}" — supported: ${Object.keys(BACKENDS).join(', ')}`);
 
 const views = (flags['--views'] || VIEWS.join(','))
   .split(',')

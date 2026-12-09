@@ -1,0 +1,5 @@
+{"timestamp":"2026-03-04T06:00:00Z","type":"session_meta","payload":{"id":"44444444-4444-4444-8444-444444444444","cwd":"/repo/demo","cli_version":"0.112.0","source":"tui_side_chat","forked_from_id":"33333333-3333-4333-8333-333333333333"}}
+{"timestamp":"2026-03-04T06:00:01Z","type":"turn_context","payload":{"model":"gpt-5.4","cwd":"/repo/demo"}}
+{"timestamp":"2026-03-04T06:00:02Z","type":"response_item","payload":{"type":"message","role":"user","internal_chat_message_metadata_passthrough":{"content_item_kinds":["user.text"]},"content":[{"type":"input_text","text":"Quick side question about the fork."}]}}
+{"timestamp":"2026-03-04T06:00:03Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"This side chat only contains its own single-file history."}]}}
+{"timestamp":"2026-03-04T06:00:04Z","type":"token_usage_record","payload":{"usage":{"input_tokens":300,"cached_input_tokens":100,"cache_write_input_tokens":0,"output_tokens":20,"reasoning_output_tokens":5}}}

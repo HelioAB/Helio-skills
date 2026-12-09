@@ -2,6 +2,7 @@
 
 ## Contexts
 
+- [session-log](./domains/session-log/GLOSSARY.md): 多 coding agent 会话日志的只读解析与按需消费上下文，将不同宿主记录的原始日志归一化为统一视图与导出包
 - [skill-craft](./domains/skill-craft/GLOSSARY.md): 基于 Agent Skills 开放规范完成个人 skill 开发、改进与只读审查的元技能。
 - [to-spec](./domains/to-spec/GLOSSARY.md): 将已收敛的讨论或自足文档综合为本地阶段性规格文档（Spec）的纯转换技能
 - [To Tickets](./domains/to-tickets/GLOSSARY.md): breaks local plans, specs, or conversations into dependency-ordered vertical-slice tickets
