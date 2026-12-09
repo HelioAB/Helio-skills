@@ -1,13 +1,42 @@
 ---
 name: research
-description: Investigate a question against high-trust primary sources and capture the findings as a Markdown file in the repo using a background agent. Use ONLY when the user explicitly invokes research by name (e.g. /research or $research).
+description: 围绕指定问题执行技术与通用主题调研并落盘单份 Markdown 文档：默认以轻度模式（Light Mode）委派独立上下文后台 subagent 完成查证，仅在用户显式指定 /research deep、$research deep 或“深度模式 / deep mode”时进入深度模式（Deep Mode）。仅在用户显式按名调用 research（如 /research 或 $research）时使用。
 disable-model-invocation: true
 ---
 
-Spin up a **background agent** to do the research, so you keep working while it reads. Start it with a fresh context window.
+# research
 
-Its job:
+以零脚本、跨宿主方式完成技术与通用主题调研，直接产出可追溯的单份 Markdown 文档。
 
-1. Investigate the question against **primary sources** (official docs, source code, specs, first-party APIs), not a secondary write-up of them. Follow every claim back to the source that owns it.
-2. Write the findings to a single Markdown file, citing each claim's source.
-3. Save it where the repo already keeps such notes; match the existing convention, and if there is none, put it somewhere sensible and say where.
+## 模式路由
+
+- **轻度模式（Light Mode）**：唯一默认路径。所有常规调研请求一律走轻度模式，**不得**读取 `references/deep-mode.md`，也不得根据问题复杂程度自行切换为深度模式。
+- **深度模式（Deep Mode）**：**当且仅当**用户输入显式包含 `/research deep`、`$research deep`，或明确声明“深度模式” / “deep mode”时启用。命中后立即读取 [深度模式规范](references/deep-mode.md)，并完全按该规范在前台执行，不再走下方轻度模式流程。
+
+## 轻度模式（Light Mode）
+
+立即启动一个**独立上下文窗口的后台 subagent** 端到端完成查证与落盘，不污染主会话上下文，不打断当前工作流。
+
+交给后台 subagent 的完整执行要求：
+
+### 1. 双轨无绑定信息获取
+
+- 不依赖任何外部搜索 API Key 或专用后端服务。
+- 若当前运行环境已配置专用搜索工具或 MCP，则优先使用；否则直接使用宿主自带能力（网页搜索、网页抓取、本地代码与文档读取）。
+
+### 2. 信源分层与数据忠实
+
+- **一手信源（Primary Source）优先**：事实、API 行为、配置语义与规范类断言，优先回溯结论的直接归属源头（官方文档、源码、规范标准、第一方 API、学术论文、第一方发布）。
+- **二手信源（Secondary Source）显式标注**：仅在**一手信源**未覆盖的维度（如社区排障实践、第三方横向实测、生态趋势评述）作为补充引入，且必须在正文措辞与文末来源分组中显式标明其为**二手信源**，不得与**一手信源**混排或冒充。
+- **数据忠实底线**：所有数字、版本、行为结论均须来自本次实际检索到的证据，禁止凭记忆编造；原始证据包含时间、版本、平台或适用范围等限定条件时，必须一并保留，不得截断省略。
+
+### 3. 纯 Markdown 可追溯引用
+
+- **正文行内直写**：直接在对应事实或结论后使用 `[来源名](https://...)` 标注出处（若为本地文件或源码，可写仓库相对路径与行号）；严禁编造链接，严禁把无出处的句子张冠李戴地套用相邻句子的链接。
+- **同段落连续同源去重**：同一段落内，若多处相邻信息出自同一来源，只在该组信息的最后一条保留一次 `[来源名](https://...)`，避免连续重复标注。
+- **文末分组列示**：文末统一设 `## 参考来源` 章节，按 `### 一手信源` 与 `### 二手信源` 两组分别列出本次实际引用过的来源（格式 `- [来源标题或站点名](https://...)`）；若未引入**二手信源**，可省略该子分组或注明无。
+
+### 4. 单文件干净落盘
+
+- 直接写入**单份 Markdown 文件**，不创建随机时间戳子目录，不生成大纲文件、来源中间表或任何中间产物，不调用辅助脚本。
+- 存放位置优先遵循用户指定路径；未指定时匹配目标仓库既有调研笔记目录约定；若仓库尚无约定，放至合理位置并在完成后明确告知最终文件路径。
