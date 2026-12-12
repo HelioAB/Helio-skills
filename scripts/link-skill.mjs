@@ -14,12 +14,19 @@ const USAGE = `link-skill — switch a skill link safely
 
 usage:
   node scripts/link-skill.mjs status [--link-dir <dir>]
+  node scripts/link-skill.mjs sync [<worktree-path>] [--link-dir <dir>]
+  node scripts/link-skill.mjs clean [<worktree-path>] [--link-dir <dir>]
   node scripts/link-skill.mjs <skill> main [--link-dir <dir>]
   node scripts/link-skill.mjs <skill> <worktree-path> [--link-dir <dir>]
   node scripts/link-skill.mjs remove <skill> [--link-dir <dir>]
 
   status            list each link in each link dir, its target, and whether
                     the target exists
+  sync              link every skills/<skill> of <worktree-path> (default:
+                    current worktree) into that worktree's .claude/skills and
+                    .agents/skills (idempotent)
+  clean             remove all skill links in <worktree-path> (default:
+                    current worktree); real directories/files are untouched
   main              target the main worktree's skills/<skill> (the first entry
                     of "git worktree list", even when run inside a worktree)
   <worktree-path>   target <worktree-path>/skills/<skill>; must exist
@@ -27,14 +34,14 @@ usage:
 
 options:
   --link-dir <dir>  link directory; restricts the command to this one dir
-                    (default: <main-worktree>/.claude/skills and
-                    <main-worktree>/.agents/skills)
+                    (default: .claude/skills and .agents/skills under main
+                    worktree, or under the target worktree for sync/clean)
 
 Replacing an existing link removes only the link itself. A real directory or
 file at the link path is refused — delete it manually first.
 
-Run "remove" before "git worktree remove": on Windows, recursive deletion can
-follow a junction into the main checkout.`;
+Run "clean" (or "remove") before "git worktree remove": on Windows, recursive
+deletion can follow a junction into its target.`;
 
 function die(msg) {
   console.error(`error: ${msg}`);
@@ -105,8 +112,33 @@ function ensureDir(dir) {
   }
 }
 
+function currentWorktree() {
+  const r = spawnSync('git', ['rev-parse', '--show-toplevel'], {
+    encoding: 'utf8',
+  });
+  if (!r.error && r.status === 0 && r.stdout.trim()) {
+    return path.resolve(r.stdout.trim());
+  }
+  return path.resolve(HERE, '..');
+}
+
+function resolveWorktreeArg(arg) {
+  const root = arg ? path.resolve(arg) : currentWorktree();
+  if (!fs.existsSync(root)) die(`worktree path does not exist: ${root}`);
+  if (!fs.statSync(root).isDirectory()) die(`not a directory: ${root}`);
+  return root;
+}
+
+function defaultLinkDirs(root) {
+  return ['.claude', '.agents'].map((d) => path.join(root, d, 'skills'));
+}
+
+function isValidSkillName(name) {
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name);
+}
+
 function checkSkillName(skill) {
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(skill))
+  if (!isValidSkillName(skill))
     die(`invalid skill name "${skill}" — expected kebab-case`);
 }
 
@@ -166,12 +198,11 @@ function remove(skill, linkDir) {
 
 function link(skill, targetArg, linkDir) {
   checkSkillName(skill);
-  const main = mainWorktree();
   const linkPath = path.join(linkDir, skill);
 
   let target;
   if (targetArg === 'main') {
-    target = path.join(main, 'skills', skill);
+    target = path.join(mainWorktree(), 'skills', skill);
   } else {
     const root = path.resolve(targetArg);
     if (!fs.existsSync(root)) die(`worktree path does not exist: ${root}`);
@@ -192,6 +223,11 @@ function link(skill, targetArg, linkDir) {
   if (existing) {
     if (!isLink(existing))
       die(`refusing to replace a real directory/file at ${linkPath} — delete it manually first`);
+    const currentTarget = cleanLinkTarget(fs.readlinkSync(linkPath), linkPath);
+    if (currentTarget === path.resolve(target)) {
+      console.log(`${linkPath} -> ${target} (unchanged)`);
+      return;
+    }
     try {
       removeLink(linkPath);
     } catch (e) {
@@ -208,6 +244,69 @@ function link(skill, targetArg, linkDir) {
   console.log(`${linkPath} -> ${target}`);
 }
 
+function syncWorktree(worktreeArg, linkDir) {
+  const root = resolveWorktreeArg(worktreeArg);
+  const skillsDir = path.join(root, 'skills');
+  if (!fs.existsSync(skillsDir) || !fs.statSync(skillsDir).isDirectory()) {
+    console.log(`no skills directory at ${skillsDir}`);
+    return;
+  }
+  const skills = fs
+    .readdirSync(skillsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && isValidSkillName(entry.name))
+    .map((entry) => entry.name)
+    .sort((a, b) => a.localeCompare(b));
+
+  if (!skills.length) {
+    console.log(`no skills found in ${skillsDir}`);
+    return;
+  }
+
+  const dirs = linkDir ? [path.resolve(linkDir)] : defaultLinkDirs(root);
+  for (const dir of dirs) {
+    for (const skill of skills) {
+      link(skill, root, dir);
+    }
+  }
+}
+
+function cleanWorktree(worktreeArg, linkDir) {
+  const root = resolveWorktreeArg(worktreeArg);
+  const dirs = linkDir ? [path.resolve(linkDir)] : defaultLinkDirs(root);
+  for (const dir of dirs) {
+    if (!fs.existsSync(dir)) {
+      console.log(`no link directory at ${dir}`);
+      continue;
+    }
+    const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
+    let removedCount = 0;
+    for (const entry of entries) {
+      const linkPath = path.join(dir, entry.name);
+      let stat;
+      try {
+        stat = fs.lstatSync(linkPath);
+      } catch (e) {
+        console.error(`warning: cannot inspect ${linkPath}: ${e.message}`);
+        continue;
+      }
+      if (!isLink(stat)) {
+        console.error(`warning: skipping real directory/file at ${linkPath}`);
+        continue;
+      }
+      try {
+        removeLink(linkPath);
+        console.log(`removed ${linkPath}`);
+        removedCount++;
+      } catch (e) {
+        die(`cannot remove link ${linkPath}: ${e.message}`);
+      }
+    }
+    if (!removedCount) console.log(`no links to remove in ${dir}`);
+  }
+}
+
 const { help, pos, linkDir } = parseArgs(process.argv.slice(2));
 if (help) {
   console.log(USAGE);
@@ -218,18 +317,24 @@ if (!pos.length) {
   process.exit(1);
 }
 
-const main = mainWorktree();
-const dirs = linkDir
-  ? [path.resolve(linkDir)]
-  : ['.claude', '.agents'].map((d) => path.join(main, d, 'skills'));
-
-if (pos[0] === 'status') {
-  if (pos.length > 1) die(`unexpected argument "${pos[1]}"`);
-  for (const dir of dirs) status(dir);
-} else if (pos[0] === 'remove') {
-  if (pos.length !== 2) die('usage: node scripts/link-skill.mjs remove <skill> [--link-dir <dir>]');
-  for (const dir of dirs) remove(pos[1], dir);
+if (pos[0] === 'sync') {
+  if (pos.length > 2) die('usage: node scripts/link-skill.mjs sync [<worktree-path>] [--link-dir <dir>]');
+  syncWorktree(pos[1], linkDir);
+} else if (pos[0] === 'clean') {
+  if (pos.length > 2) die('usage: node scripts/link-skill.mjs clean [<worktree-path>] [--link-dir <dir>]');
+  cleanWorktree(pos[1], linkDir);
 } else {
-  if (pos.length !== 2) die('usage: node scripts/link-skill.mjs <skill> <main|worktree-path> [--link-dir <dir>]');
-  for (const dir of dirs) link(pos[0], pos[1], dir);
+  const main = mainWorktree();
+  const dirs = linkDir ? [path.resolve(linkDir)] : defaultLinkDirs(main);
+
+  if (pos[0] === 'status') {
+    if (pos.length > 1) die(`unexpected argument "${pos[1]}"`);
+    for (const dir of dirs) status(dir);
+  } else if (pos[0] === 'remove') {
+    if (pos.length !== 2) die('usage: node scripts/link-skill.mjs remove <skill> [--link-dir <dir>]');
+    for (const dir of dirs) remove(pos[1], dir);
+  } else {
+    if (pos.length !== 2) die('usage: node scripts/link-skill.mjs <skill> <main|worktree-path> [--link-dir <dir>]');
+    for (const dir of dirs) link(pos[0], pos[1], dir);
+  }
 }

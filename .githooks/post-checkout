@@ -1,0 +1,46 @@
+#!/bin/sh
+# Automatically link this worktree's skills/* into .claude/skills and .agents/skills
+# on fresh checkouts (git worktree add / git clone).
+#
+# Git post-checkout arguments:
+#   $1 = previous HEAD ref (all zeros on initial checkout / worktree add)
+#   $2 = new HEAD ref
+#   $3 = 1 for branch checkout, 0 for file checkout
+prev_head="$1"
+branch_flag="$3"
+
+# Only run on fresh checkouts (worktree add / clone), not routine branch switches or file checkouts.
+case "$prev_head" in
+  0000000000000000000000000000000000000000|0000000000000000000000000000000000000000000000000000000000000000)
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+
+if [ "$branch_flag" != "1" ]; then
+  exit 0
+fi
+
+# Skip orphan branches (e.g. meta/specs) that do not contain skills/.
+if [ ! -d skills ]; then
+  exit 0
+fi
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "post-checkout: node not found; skipping skill link sync" >&2
+  exit 0
+fi
+
+# Prefer this worktree's link-skill.mjs if it supports sync; otherwise fall back to the hook's sibling script.
+script="scripts/link-skill.mjs"
+if [ ! -f "$script" ] || ! grep -q "function syncWorktree" "$script" 2>/dev/null; then
+  hook_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+  script="$hook_dir/../scripts/link-skill.mjs"
+fi
+
+if [ ! -f "$script" ]; then
+  exit 0
+fi
+
+node "$script" sync .

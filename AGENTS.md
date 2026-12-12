@@ -29,7 +29,7 @@
 │   └── skills/            # 本地目录链接（Windows junction / POSIX symlink，gitignored），由 scripts/link-skill.mjs 管理
 ├── .agents/
 │   └── skills/            # 同上：与 .claude/skills 并列的本地链接目录
-├── .githooks/             # 本地 Git Hooks（通过 core.hooksPath .githooks 启用）：pre-commit 校验 CLAUDE.md 固定指针并禁止在 main 提交 .specs/
+├── .githooks/             # 本地 Git Hooks（通过 core.hooksPath .githooks 启用）：pre-commit 校验 CLAUDE.md 固定指针并禁止在 main 提交 .specs/；post-checkout 在新建 worktree 时自动同步 skill 链接
 ├── .github/workflows/     # 云端 CI 门禁：specs-guard.yml 阻断目标为 main 且仍含 .specs/ 的 PR
 ├── scripts/               # link-skill.mjs（挂载 skill）、archive-spec.mjs（合入 main 前一键归档 .specs/ 到 meta/specs 并清理）、check-triggers.mjs（校验本仓库 skill 触发约定）
 └── CHANGELOG.md           # 仓库内唯一持久摘要
@@ -53,6 +53,6 @@
 Worktree：
 - 主仓库根目录常驻 `main`；并行开发的 `feat/*`、`fix/*` 分支统一放入 `.worktree/<branch-slug>`（分支名中的 `/` 替换为 `-`，例如 `feat/add-foo` → `.worktree/feat-add-foo`，与归档命名中的 `<branch-slug>` 保持一致；`.worktree/` 已被 `.gitignore` 忽略）。
 - 不要将 `meta/specs` 常驻检出到 `.worktree/`：`scripts/archive-spec.mjs` 归档时会在系统临时目录创建临时 worktree 检出 `meta/specs`，常驻检出会引发分支已被占用的冲突。
-- 新建 worktree 中 gitignored 的 `.claude/skills/*` 与 `.agents/skills/*` 默认为空，可用 `node scripts/link-skill.mjs <skill> <worktree-path> --link-dir <worktree-path>/.claude/skills`（以及 `.agents/skills`）挂载到该 worktree 自身的 `skills/<skill>`（脚本原生兼容 Windows junction 与 macOS/Linux symlink）。删除 worktree 前建议先运行 `node scripts/link-skill.mjs remove <skill> --link-dir ...` 移除链接（Windows 上可避免递归删除穿透 junction）。
+- 新建 worktree 中 gitignored 的 `.claude/skills/*` 与 `.agents/skills/*` 在启用 `git config core.hooksPath .githooks` 后，由 `.githooks/post-checkout` 自动调用 `node scripts/link-skill.mjs sync` 挂载到该 worktree 自身的 `skills/*`（原生兼容 Windows junction 与 macOS/Linux symlink）；也可手动执行 `node scripts/link-skill.mjs sync [<worktree-path>]`。删除 worktree 前建议先运行 `node scripts/link-skill.mjs clean [<worktree-path>]`（或按单个 skill 运行 `remove`）移除链接，Windows 上可避免递归删除穿透 junction。
 
 纯手动 git：分支、提交、PR、合并由用户直接控制。原 workitem / graduation / iteration 自动化流程与两个门槛已于 2026-11-23 整体移除，自动化流程将重新设计；在此之前 agent 只在用户明确要求时执行具体命令，不主动发起流程性动作（不自动同步 main、不自动合并、不自动清理）。
