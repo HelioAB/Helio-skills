@@ -122,3 +122,4 @@ Spec 归档模块整体迁出，交给另一个独立的 skill 负责；两个 s
 - **补充决定：本地 pre-commit 门禁默认安装**：原交接决策只写了 GitHub 部分显式开启。
 - **补充约束：两个 skill 解耦**：`init-agent-workspace` 面向通用项目，其 SKILL.md、参考文档与术语表不提及 `init-doc-lifecycle`；依赖仍是单向，由后者检测并提示先运行前者。
 - **持久决策与术语已记录**：全局 `docs/adr/0003`（拆分与单向交接）、`docs/domains/init-agent-workspace/`（术语表与“只补缺失”ADR 0001）、`docs/domains/init-doc-lifecycle/GLOSSARY.md`（三件套）。
+- **补充决定：通用 `.gitignore` 模板包含 `tmp/` 与 `temp/`**：覆盖常规项目的常见临时目录；三件套的丢弃层目录仍保留 `.scratch/` 命名并归 `init-doc-lifecycle` 负责，通用 `.gitignore` 模板仍不包含 `.scratch/`。
