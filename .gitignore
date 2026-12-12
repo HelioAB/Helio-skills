@@ -29,3 +29,5 @@ session-logs/
 
 # 草稿文件
 .scratch/
+
+node_modules/

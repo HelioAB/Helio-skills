@@ -1,0 +1,56 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdirSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fixture, commit, git, read, link } from './fixture.mjs'
+
+test('按提交中的 skill 子树刷新，隔离主目录与其他内容', t => {
+  const { repo, project, home, a, b, skill, run } = fixture(t)
+  git(repo,'init','-q')
+  commit(repo)
+  const args = ['--category','general','--mode','copy','--yes']
+  run(...args)
+  const other = join(home,'other')
+  run(...args,'--target',other)
+  run('--category','meta-skill','--yes')
+  const local = join(a,'local')
+  mkdirSync(local)
+  writeFileSync(join(local,'file'),'kept')
+  const broken = join(b,'broken')
+  const tmp = join(home,'temp')
+  mkdirSync(tmp)
+  link(tmp,broken)
+  rmSync(tmp,{recursive:true})
+  const brokenTarget = readlinkSync(broken)
+  const metadata = (host,name = 'research') => read(join(host,name,'.helio-origin.json'))
+  const original = metadata(a)
+  const latest = metadata(b,'grill-x')
+  const unknown = join(b,'session-log','.helio-origin.json')
+  const invalid = JSON.stringify({ ...JSON.parse(read(unknown)), sourceCommit:'0'.repeat(40) })
+  writeFileSync(unknown,invalid)
+  assert.match(run('status'),/session-log copy unknown/)
+  assert.match(run('status'),/research copy up-to-date/)
+  writeFileSync(join(skill('research'),'SKILL.md'),'new')
+  const sha = commit(repo)
+  const out = run('status')
+  assert.match(out,/research copy outdated/)
+  assert.match(out,/grill-x copy up-to-date/)
+  run('update','--target',project,'--yes')
+  for (const host of [a,b]) {
+    assert.equal(read(join(host,'research','SKILL.md')),'new')
+    assert.equal(JSON.parse(metadata(host)).sourceCommit,sha)
+    assert.notEqual(JSON.parse(metadata(host)).copiedAt,JSON.parse(original).copiedAt)
+  }
+  assert.equal(metadata(b,'grill-x'),latest)
+  assert.equal(read(unknown),invalid)
+  assert.equal(read(join(local,'file')),'kept')
+  assert.equal(readlinkSync(broken),brokenTarget)
+  assert.match(run('status'),/skill-craft link/)
+  assert.doesNotMatch(run('status'),/outdated/)
+  assert.match(run('status','--target',other),/outdated/)
+  const after = metadata(a)
+  run('update','--yes')
+  assert.equal(metadata(a),after)
+  run('update','--target',other,'--yes')
+  assert.doesNotMatch(run('status','--target',other),/outdated/)
+})

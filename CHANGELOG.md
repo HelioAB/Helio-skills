@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Keep global command registration with `npm link` and limit skill distribution to
+  the target project. Drop `--scope project`, use `--target` for another project,
+  and manage global skills manually. Both old `--scope` values now fail explicitly.
+- Share selection across categories. Space toggles a group, Enter opens it,
+  and Esc discards edits inside it. Apply the selected mode to new installations
+  by default or opt into conversion. Uncheck skills to uninstall in one batch
+  with one confirmation. Preserve unmanaged entries and keep the `uninstall` shortcut.
+
 ### Added
+
+- Added the local `helio-skills` wizard and `catalog.json` for category-based
+  linking, managed copies, status checks, updates, uninstall, and Git ignore rules.
 
 - `flashcard-extract` skill (in `skills/flashcard-extract/`): turn durable knowledge
   from a multi-turn AI conversation or an existing Markdown knowledge document into

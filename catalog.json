@@ -1,0 +1,17 @@
+{
+  "categories": [
+    { "id": "general", "label": "通用效率", "description": "梳理想法、查找资料与整理会话" },
+    { "id": "learning", "label": "学习沉淀", "description": "追问、调研与提取学习卡片" },
+    { "id": "engineering", "label": "工程开发", "description": "澄清需求、调研、编写规格与拆分任务" },
+    { "id": "meta-skill", "label": "元技能", "description": "创建和维护 skill" }
+  ],
+  "skills": {
+    "grill-x": { "categories": ["engineering", "learning", "general"] },
+    "to-spec": { "categories": ["engineering"] },
+    "to-tickets": { "categories": ["engineering"] },
+    "session-log": { "categories": ["engineering", "general"] },
+    "research": { "categories": ["engineering", "learning", "general"] },
+    "flashcard-extract": { "categories": ["learning"] },
+    "skill-craft": { "categories": ["meta-skill"] }
+  }
+}

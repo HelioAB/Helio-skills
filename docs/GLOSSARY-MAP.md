@@ -8,7 +8,7 @@
 - [To Tickets](./domains/to-tickets/GLOSSARY.md): breaks local plans, specs, or conversations into dependency-ordered vertical-slice tickets
 - [research](./domains/research/GLOSSARY.md): 双模式个人调研技能，默认后台轻量查证、手动触发前台深度报告，零脚本与专用 API 依赖
 - [init-doc-lifecycle](./domains/init-doc-lifecycle/GLOSSARY.md): 围绕个人文档三件套约定工作的上下文，负责三层目录的创建、阶段产物的归档与可选的门禁加固
-
+- [skills-wizard](./domains/skills-wizard/GLOSSARY.md): 跨平台（macOS / Windows / Linux）交互式分发向导上下文，基于集中分类清单将本地 skill 链接或复制到目标项目与宿主目录
 
 ## Relationships
 
@@ -16,3 +16,4 @@
 - **skill-craft → session-log**: `skill-craft` 负责静态检查与规范审查，不含自动化评测框架；真实运行后的会话回放与行为复盘交由 `session-log` 处理。
 - **grill-x → to-spec**: `grill-x` 在访谈中收敛决策并将持久术语与决策落入 GLOSSARY/ADR；`to-spec` 读取已收敛上下文与持久文档，只读消费并产出本地 `spec.md`
 - **init-doc-lifecycle** 仅要求目标项目已有 Git 仓库，无须安装或使用特定的初始化工具。
+- **skill-craft → skills-wizard**: `skill-craft` 保障各 `skills/*/SKILL.md` 遵循 Agent Skills Open Spec；`skills-wizard` 通过根目录 `catalog.json` 外部维护分类与分发，不向 `SKILL.md` 注入非标分类字段
