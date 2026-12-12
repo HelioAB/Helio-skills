@@ -4,6 +4,14 @@
 
 存放我在真实项目中反复使用、验证过的个人 skills。宁缺毋滥：只有真正用过、确实有效的才留下。
 
+## 职责边界
+
+新增 Skill、扩展已有职责或恢复历史能力前，先按提议要实现的行为和相关概念查阅 [.out-of-scope/](.out-of-scope/)。直接开发任务同样适用，即使没有调用 Skill 或提及旧名称。例如，给新项目建 Git 仓库或生成 Agent 骨架时，先查[工作区初始化](.out-of-scope/agent-workspace-initialization.md)。
+
+只有实际行为与现有边界冲突时才暂停实施。说明已有决定、能力归属和具体冲突，等待用户明确是否重新划定边界。正常讨论、调用外部 CLI、评估薄封装或维护允许的集成可继续，名称相同本身不构成冲突。
+
+排除记录按概念说明当前边界、归属、允许的集成和决策出处，历史权衡保留在全局 ADR。只收录已明确排除、容易再次提出且遗忘后会导致重复开发或职责混乱的事项。“本轮暂不做”、尚未排期、优先级低或仍在讨论的需求均不收录。
+
 ## 目录结构
 
 ```text
@@ -11,6 +19,7 @@
 ├── skills/<skill-name>/   # 已升格 skill：SKILL.md + 可选 references/、scripts/、tests/（测试夹具，不属于运行结构）
 ├── drafts/<skill-name>/   # 开发中 skill：升格时，整目录移入 skills/。只有skill自身内容，相关的文档和参考放在docs/、.specs/、.scratch/ 中
 ├── tests/<skill-name>/    # 测试环境：将不同skill隔离到不同目录下
+├── .out-of-scope/         # 按概念记录已明确排除的职责及允许的集成
 ├── docs/                  # 持久化文档（多上下文单体）：GLOSSARY-MAP.md（上下文索引）、adr/（全局 ADR）、domains/<skill>/GLOSSARY.md 与 domains/<skill>/adr/（各 skill 局部术语表与局部 ADR）、可选 research/
 ├── .specs/                # 仅存在于开发分支的过程产物目录（Spec、tickets、research、prototype 及多轮 QA 迭代记录），合入 main 前通过 scripts/archive-spec.mjs 归档到 meta/specs 并从代码分支删除
 ├── .scratch/              # 临时性文档：未建分支前的草稿/调研/原型（.scratch/<topic>/），不被 git 追踪，随便放什么
