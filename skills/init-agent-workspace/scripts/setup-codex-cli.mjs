@@ -15,6 +15,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const EXIT_OK = 0;
 const EXIT_ERROR = 1;
@@ -72,14 +73,13 @@ const MANAGED_RULES = [
 function printHelp() {
   const text = `Usage: node scripts/setup-codex-cli.mjs [options]
 
-Configure Codex CLI global config.toml and dangerous-command approval rules.
+Configure Codex CLI global config.toml (fill-missing-only) and dangerous-command approval rules.
 
 Options:
   --json                         Output machine-readable JSON result
   --dry-run                      Preview planned changes without writing files
   --codex-home <dir>             Override CODEX_HOME (default: $CODEX_HOME or ~/.codex)
   --no-rules                     Skip configuring rules/default.rules
-  --reasoning-summary <auto|none> Set model_reasoning_summary (default: auto)
   --no-backup                    Do not create .bak-* files (in-memory rollback still applies)
   -h, --help                     Show this help message
 
@@ -99,7 +99,6 @@ function parseArgs(argv) {
     dryRun: false,
     codexHome: null,
     noRules: false,
-    reasoningSummary: "auto",
     noBackup: false,
     help: false,
   };
@@ -126,22 +125,9 @@ function parseArgs(argv) {
       if (!opts.codexHome) {
         return { error: "Empty value for --codex-home" };
       }
-    } else if (arg === "--reasoning-summary") {
-      if (i + 1 >= argv.length) {
-        return { error: "Missing value for --reasoning-summary" };
-      }
-      opts.reasoningSummary = argv[++i];
-    } else if (arg.startsWith("--reasoning-summary=")) {
-      opts.reasoningSummary = arg.slice("--reasoning-summary=".length);
     } else {
       return { error: `Unknown argument: ${arg}` };
     }
-  }
-
-  if (opts.reasoningSummary !== "auto" && opts.reasoningSummary !== "none") {
-    return {
-      error: `Invalid --reasoning-summary value "${opts.reasoningSummary}". Expected "auto" or "none".`,
-    };
   }
 
   return { opts };
@@ -600,43 +586,44 @@ function arraysEqual(a, b) {
   return a.every((v, idx) => v === b[idx]);
 }
 
-function updateConfigToml(originalText, opts) {
+function updateConfigToml(originalText) {
   const existed = originalText !== null;
   const eol = existed ? detectEol(originalText) : detectEol("");
   const hadContent = existed && stripBom(originalText).trim().length > 0;
-  const desiredTopLevel = [
+  const recommendedTopLevel = [
     ["sandbox_mode", "danger-full-access"],
     ["approval_policy", "on-request"],
     ["approvals_reviewer", "auto_review"],
-    ["web_search", "live"],
-    ["model_reasoning_summary", opts.reasoningSummary],
-    ["show_raw_agent_reasoning", false],
   ];
 
   const details = [];
+  const differences = [];
 
   if (!hadContent) {
     const freshLines = [
-      ...desiredTopLevel.map(([k, v]) => `${k} = ${formatTomlValue(v)}`),
+      ...recommendedTopLevel.map(([k, v]) => `${k} = ${formatTomlValue(v)}`),
       "",
       "[tui]",
       ...formatStatusLineLines(TARGET_STATUS_LINE),
       "",
     ];
-    details.push("created new config.toml with required top-level settings and [tui].status_line");
+    details.push(
+      "created config.toml with recommended top-level settings and [tui].status_line"
+    );
     return {
       newText: joinLines(freshLines, eol),
       changed: true,
-      status: "created",
+      status: existed ? "updated" : "created",
       details,
+      differences,
       modelCatalogJson: null,
     };
   }
 
   let lines = splitLines(stripBom(originalText));
 
-  // Step 1: Update or insert top-level keys (before first [table])
-  for (const [key, desiredVal] of desiredTopLevel) {
+  // Step 1: Fill missing top-level keys (before first [table]); never overwrite existing values
+  for (const [key, recommendedVal] of recommendedTopLevel) {
     const sections = scanToml(lines);
     const topSection = sections[0];
     const matches = topSection.entries.filter((e) => e.key === key);
@@ -645,23 +632,21 @@ function updateConfigToml(originalText, opts) {
       const first = matches[0];
       const rawJoined = first.rawValueLines.join("\n");
       const currentVal =
-        typeof desiredVal === "boolean"
+        typeof recommendedVal === "boolean"
           ? parseTomlBooleanLiteral(rawJoined)
           : parseTomlStringLiteral(rawJoined);
 
-      // Remove any unexpected duplicate occurrences from bottom up
-      for (let d = matches.length - 1; d >= 1; d--) {
-        const dup = matches[d];
-        lines.splice(dup.startLine, dup.endLine - dup.startLine + 1);
-        details.push(`removed duplicate top-level ${key}`);
-      }
-
-      if (currentVal !== desiredVal) {
-        const replacement = `${key} = ${formatTomlValue(desiredVal)}`;
-        lines.splice(first.startLine, first.endLine - first.startLine + 1, replacement);
-        details.push(
-          `${key}: ${currentVal === null ? "<custom>" : JSON.stringify(currentVal)} -> ${JSON.stringify(desiredVal)}`
-        );
+      if (currentVal !== recommendedVal) {
+        const displayCurrent =
+          currentVal === null ? stripTomlInlineComment(rawJoined).trim() : currentVal;
+        differences.push({
+          key,
+          current: displayCurrent,
+          recommended: recommendedVal,
+          message: `preserved existing ${key} = ${
+            currentVal === null ? displayCurrent : JSON.stringify(currentVal)
+          } (recommended: ${JSON.stringify(recommendedVal)})`,
+        });
       }
     } else {
       // Insert after last non-empty line in top-level section
@@ -673,7 +658,7 @@ function updateConfigToml(originalText, opts) {
         if (lines[i].trim() !== "") lastNonEmpty = i;
       }
       insertAt = lastNonEmpty >= 0 ? lastNonEmpty + 1 : 0;
-      lines.splice(insertAt, 0, `${key} = ${formatTomlValue(desiredVal)}`);
+      lines.splice(insertAt, 0, `${key} = ${formatTomlValue(recommendedVal)}`);
 
       // Ensure a blank line separates inserted top-level keys from the first table header
       if (sections.length > 1) {
@@ -682,11 +667,11 @@ function updateConfigToml(originalText, opts) {
           lines.splice(nextLineIdx, 0, "");
         }
       }
-      details.push(`added top-level ${key} = ${formatTomlValue(desiredVal)}`);
+      details.push(`added top-level ${key} = ${formatTomlValue(recommendedVal)}`);
     }
   }
 
-  // Step 2: Remove [sandbox_workspace_write] section(s)
+  // Step 2: Remove legacy [sandbox_workspace_write] section(s)
   {
     const sections = scanToml(lines);
     const targets = sections
@@ -708,7 +693,7 @@ function updateConfigToml(originalText, opts) {
     }
   }
 
-  // Step 3: Update or add [tui].status_line
+  // Step 3: Fill missing [tui].status_line; preserve existing value untouched
   {
     const sections = scanToml(lines);
     const tuiSec = sections.find((s) => !s.isArrayTable && s.name === "tui");
@@ -718,12 +703,18 @@ function updateConfigToml(originalText, opts) {
       if (existing) {
         const parsed = parseTomlStringArray(existing.rawValueLines);
         if (!arraysEqual(parsed, TARGET_STATUS_LINE)) {
-          lines.splice(
-            existing.startLine,
-            existing.endLine - existing.startLine + 1,
-            ...formatStatusLineLines(TARGET_STATUS_LINE)
-          );
-          details.push("updated [tui].status_line");
+          const displayCurrent =
+            parsed !== null
+              ? parsed
+              : existing.rawValueLines.map(stripTomlInlineComment).join(" ").trim();
+          differences.push({
+            key: "tui.status_line",
+            current: displayCurrent,
+            recommended: TARGET_STATUS_LINE,
+            message: `preserved existing [tui].status_line = ${JSON.stringify(
+              displayCurrent
+            )} (recommended: ${JSON.stringify(TARGET_STATUS_LINE)})`,
+          });
         }
       } else {
         let lastNonEmpty = tuiSec.headerLine;
@@ -761,6 +752,7 @@ function updateConfigToml(originalText, opts) {
     changed,
     status: changed ? "updated" : "unchanged",
     details,
+    differences,
     modelCatalogJson,
   };
 }
@@ -1342,6 +1334,13 @@ function emitResult(result, jsonMode) {
   for (const d of result.changes.configToml.details) {
     process.stdout.write(`    * ${d}\n`);
   }
+  const diffs = result.changes.configToml.differences || [];
+  if (diffs.length > 0) {
+    process.stdout.write("- config.toml differences (preserved existing values):\n");
+    for (const diff of diffs) {
+      process.stdout.write(`    ~ ${diff.message}\n`);
+    }
+  }
   process.stdout.write(
     `- default.rules: ${result.changes.defaultRules.status}` +
       (result.changes.defaultRules.backup ? ` (backup: ${result.changes.defaultRules.backup})` : "") +
@@ -1383,25 +1382,13 @@ function emitResult(result, jsonMode) {
 // Main Execution
 // ---------------------------------------------------------------------------
 
-function main() {
-  const parsed = parseArgs(process.argv.slice(2));
-  if (parsed.error) {
-    const jsonMode = process.argv.includes("--json");
-    emitResult(
-      {
-        ok: false,
-        error: { code: "INVALID_ARGS", message: parsed.error },
-      },
-      jsonMode
-    );
-    process.exit(EXIT_INVALID_ARGS);
-  }
-
-  const { opts } = parsed;
-  if (opts.help) {
-    printHelp();
-    process.exit(EXIT_OK);
-  }
+export function runSetupCodexCli(rawOpts = {}) {
+  const opts = {
+    dryRun: Boolean(rawOpts.dryRun),
+    codexHome: rawOpts.codexHome || null,
+    noRules: Boolean(rawOpts.noRules),
+    noBackup: Boolean(rawOpts.noBackup),
+  };
 
   const codexHome = resolveCodexHome(opts.codexHome);
   const configPath = path.join(codexHome, "config.toml");
@@ -1410,8 +1397,9 @@ function main() {
   // 1. Preflight: verify codex CLI is installed and runnable before touching any files
   const codexBin = findCodexExecutable();
   if (!codexBin) {
-    emitResult(
-      {
+    return {
+      exitCode: EXIT_CODEX_NOT_FOUND,
+      result: {
         ok: false,
         codexHome,
         error: {
@@ -1420,17 +1408,16 @@ function main() {
             "Codex CLI (`codex`) was not found in PATH. No files were modified.",
         },
       },
-      opts.json
-    );
-    process.exit(EXIT_CODEX_NOT_FOUND);
+    };
   }
 
   const versionRun = runCodex(codexBin, ["--version"]);
   if (versionRun.error || versionRun.status !== 0) {
     const combined = `${versionRun.stderr || ""}\n${versionRun.stdout || ""}`.trim();
     if (isPermissionError(versionRun.error) || isPermissionError(combined)) {
-      emitResult(
-        {
+      return {
+        exitCode: EXIT_PERMISSION_DENIED,
+        result: {
           ok: false,
           codexHome,
           error: {
@@ -1439,12 +1426,11 @@ function main() {
             details: combined || versionRun.error?.message,
           },
         },
-        opts.json
-      );
-      process.exit(EXIT_PERMISSION_DENIED);
+      };
     }
-    emitResult(
-      {
+    return {
+      exitCode: EXIT_CODEX_NOT_FOUND,
+      result: {
         ok: false,
         codexHome,
         error: {
@@ -1453,9 +1439,7 @@ function main() {
           details: combined || versionRun.error?.message,
         },
       },
-      opts.json
-    );
-    process.exit(EXIT_CODEX_NOT_FOUND);
+    };
   }
   const codexVersion = (versionRun.stdout || "").trim();
 
@@ -1469,8 +1453,9 @@ function main() {
     }
   } catch (err) {
     const code = isPermissionError(err) ? "PERMISSION_DENIED" : "READ_FAILED";
-    emitResult(
-      {
+    return {
+      exitCode: isPermissionError(err) ? EXIT_PERMISSION_DENIED : EXIT_ERROR,
+      result: {
         ok: false,
         codexHome,
         error: {
@@ -1478,15 +1463,12 @@ function main() {
           message: `Failed to read existing Codex configuration: ${err.message}`,
         },
       },
-      opts.json
-    );
-    process.exit(isPermissionError(err) ? EXIT_PERMISSION_DENIED : EXIT_ERROR);
+    };
   }
 
   // 3. Compute target contents in memory
   const configResult = updateConfigToml(
-    originalConfigBuf ? originalConfigBuf.toString("utf8") : null,
-    opts
+    originalConfigBuf ? originalConfigBuf.toString("utf8") : null
   );
 
   const rulesResult = opts.noRules
@@ -1506,8 +1488,9 @@ function main() {
   try {
     modelCatalogCheck = checkModelCatalog(configResult.modelCatalogJson, codexHome);
   } catch (err) {
-    emitResult(
-      {
+    return {
+      exitCode: isPermissionError(err) ? EXIT_PERMISSION_DENIED : EXIT_ERROR,
+      result: {
         ok: false,
         codexHome,
         error: {
@@ -1515,15 +1498,14 @@ function main() {
           message: `Failed to read model_catalog_json: ${err.message}`,
         },
       },
-      opts.json
-    );
-    process.exit(isPermissionError(err) ? EXIT_PERMISSION_DENIED : EXIT_ERROR);
+    };
   }
 
   // 5. Dry-run exits before any disk mutations
   if (opts.dryRun) {
-    emitResult(
-      {
+    return {
+      exitCode: EXIT_OK,
+      result: {
         ok: true,
         dryRun: true,
         codexHome,
@@ -1538,6 +1520,7 @@ function main() {
               : "unchanged",
             backup: null,
             details: configResult.details,
+            differences: configResult.differences,
           },
           defaultRules: {
             path: rulesPath,
@@ -1558,9 +1541,7 @@ function main() {
         },
         nextSteps: [],
       },
-      opts.json
-    );
-    process.exit(EXIT_OK);
+    };
   }
 
   // 6. Apply changes with backup + rollback tracking
@@ -1615,8 +1596,9 @@ function main() {
   } catch (err) {
     rollback();
     const perm = isPermissionError(err);
-    emitResult(
-      {
+    return {
+      exitCode: perm ? EXIT_PERMISSION_DENIED : EXIT_ERROR,
+      result: {
         ok: false,
         codexHome,
         rolledBack: writtenSnapshots.length > 0,
@@ -1625,9 +1607,7 @@ function main() {
           message: `Failed to write Codex configuration: ${err.message}`,
         },
       },
-      opts.json
-    );
-    process.exit(perm ? EXIT_PERMISSION_DENIED : EXIT_ERROR);
+    };
   }
 
   // 7. Post-write verification via Codex CLI
@@ -1638,8 +1618,9 @@ function main() {
     const details = `${featuresRun.stderr || ""}\n${featuresRun.stdout || ""}`.trim();
     const perm = isPermissionError(featuresRun.error) || isPermissionError(details);
     rollback();
-    emitResult(
-      {
+    return {
+      exitCode: perm ? EXIT_PERMISSION_DENIED : EXIT_ERROR,
+      result: {
         ok: false,
         codexHome,
         rolledBack: writtenSnapshots.length > 0,
@@ -1649,9 +1630,7 @@ function main() {
           details: details || featuresRun.error?.message,
         },
       },
-      opts.json
-    );
-    process.exit(perm ? EXIT_PERMISSION_DENIED : EXIT_ERROR);
+    };
   }
 
   let execpolicyCheck = { skipped: true, passed: true, decision: null };
@@ -1681,8 +1660,9 @@ function main() {
     if (policyRun.error || policyRun.status !== 0) {
       const perm = isPermissionError(policyRun.error) || isPermissionError(combined);
       rollback();
-      emitResult(
-        {
+      return {
+        exitCode: perm ? EXIT_PERMISSION_DENIED : EXIT_ERROR,
+        result: {
           ok: false,
           codexHome,
           rolledBack: writtenSnapshots.length > 0,
@@ -1692,9 +1672,7 @@ function main() {
             details: combined || policyRun.error?.message,
           },
         },
-        opts.json
-      );
-      process.exit(perm ? EXIT_PERMISSION_DENIED : EXIT_ERROR);
+      };
     }
 
     let decision = null;
@@ -1707,8 +1685,9 @@ function main() {
 
     if (decision !== "prompt") {
       rollback();
-      emitResult(
-        {
+      return {
+        exitCode: EXIT_ERROR,
+        result: {
           ok: false,
           codexHome,
           rolledBack: writtenSnapshots.length > 0,
@@ -1718,9 +1697,7 @@ function main() {
             details: outStr,
           },
         },
-        opts.json
-      );
-      process.exit(EXIT_ERROR);
+      };
     }
 
     execpolicyCheck = { skipped: false, passed: true, decision };
@@ -1739,8 +1716,9 @@ function main() {
     );
   }
 
-  emitResult(
-    {
+  return {
+    exitCode: EXIT_OK,
+    result: {
       ok: true,
       dryRun: false,
       codexHome,
@@ -1751,6 +1729,7 @@ function main() {
           status: configResult.status,
           backup: configBackupPath,
           details: configResult.details,
+          differences: configResult.differences,
         },
         defaultRules: {
           path: rulesPath,
@@ -1767,9 +1746,38 @@ function main() {
       },
       nextSteps,
     },
-    opts.json
-  );
-  process.exit(EXIT_OK);
+  };
 }
 
-main();
+function main() {
+  const parsed = parseArgs(process.argv.slice(2));
+  if (parsed.error) {
+    const jsonMode = process.argv.includes("--json");
+    emitResult(
+      {
+        ok: false,
+        error: { code: "INVALID_ARGS", message: parsed.error },
+      },
+      jsonMode
+    );
+    process.exit(EXIT_INVALID_ARGS);
+  }
+
+  const { opts } = parsed;
+  if (opts.help) {
+    printHelp();
+    process.exit(EXIT_OK);
+  }
+
+  const { exitCode, result } = runSetupCodexCli(opts);
+  emitResult(result, opts.json);
+  process.exit(exitCode);
+}
+
+const isMainModule =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isMainModule) {
+  main();
+}

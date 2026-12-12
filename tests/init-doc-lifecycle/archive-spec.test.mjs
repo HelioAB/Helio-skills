@@ -18,7 +18,7 @@ const ARCHIVE_SCRIPT = path.resolve(
   "..",
   "..",
   "drafts",
-  "init-agent-workspace",
+  "init-doc-lifecycle",
   "scripts",
   "archive-spec.mjs"
 );

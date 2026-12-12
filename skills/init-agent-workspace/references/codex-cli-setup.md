@@ -1,6 +1,6 @@
-# Codex CLI 个性化与权限配置（原因与做法）
+# Codex CLI 全局配置（原因与做法）
 
-适用版本：Codex CLI `0.173.0`（Windows / macOS / Linux），执行脚本要求 Node.js `18+`（零外部依赖）。
+适用版本：Codex CLI `0.174.0`（Windows / macOS / Linux），执行脚本要求 Node.js `18+`（零外部依赖）。脚本前置校验仅检测 `codex` 可执行文件是否存在，不做版本号比较。
 
 配置文件位置（按优先级解析）：
 - 若设置了 `CODEX_HOME`：`$CODEX_HOME/config.toml` 与 `$CODEX_HOME/rules/default.rules`
@@ -11,53 +11,17 @@
 
 ## 一、为什么这样配置（Design Rationale）
 
-### 1.1 开启实时 Web 搜索
-- **问题**：内置 Web 搜索默认走缓存，实时性不足。
-- **决策**：在全局 `config.toml` **顶层**（任何 `[table]` 表头之前）设置：
-  ```toml
-  web_search = "live"
-  ```
-
-### 1.2 定制左下状态栏（上下文占比 + 累计 token）
-- **问题**：默认状态栏显示对话名称（`thread-name`），不显示上下文占比与累计 token；使用自定义模型目录时还可能因为缺少窗口字段而无法显示上下文百分比。
+### 1.1 只补缺失策略（Fill-Missing-Only）
+- **问题**：`config.toml` 跨项目共享，若每次初始化都强制对齐目标值，用户在某台机器上的手动调优会在下一个项目初始化时被悄悄覆盖。
 - **决策**：
-  1. 在全局 `config.toml` 的 `[tui]` 下设置：
-     ```toml
-     [tui]
-     status_line = [
-         "model-with-reasoning",
-         "context-used",
-         "used-tokens",
-         "current-dir",
-     ]
-     ```
-  2. 若配置了自定义模型目录（`model_catalog_json`），确保每个模型条目均包含以下正整数字段（脚本会自动只读检查并告警，不擅自覆盖用户模型参数）：
-     ```json
-     {
-       "context_window": 1048576,
-       "max_context_window": 1048576,
-       "effective_context_window_percent": 95
-     }
-     ```
-  3. 若界面右下角出现 `⚠ N warnings · f2 to view`，按 `F2`（macOS 试 `fn+F2`）或输入 `/warnings` 查看并处理对应警告，不要修改 `status_line`。
+  - 仅在目标键不存在时写入推荐值；**目标键已存在时一律保留用户当前值，不覆盖**，并在执行结果（含 `--dry-run` 与 `--json`）中提示当前值与推荐值的差异。
+  - 不再写入 `web_search`、`model_reasoning_summary`、`show_raw_agent_reasoning`；若用户机器上已存在这些键，原样保留，既不新增也不删除。
+  - 历史遗留内容（`[sandbox_workspace_write]` 表、旧标记托管规则块）属于迁移而非补缺失，仍会被清理/迁移。
 
-### 1.3 防止轮计时行被长 thinking 顶出视野
-- **问题**：对话进行中，长流式推理内容会将 `Working (Xs • esc to interrupt)` 计时行顶出可视区；仅设 `model_reasoning_summary = "none"` 仍会输出原始推理内容。
-- **决策**：在全局 `config.toml` **顶层**默认设置：
-  ```toml
-  model_reasoning_summary  = "auto"
-  show_raw_agent_reasoning = false
-  ```
-  若计时行仍被顶出，使用保底模式（传参 `--reasoning-summary none`）：
-  ```toml
-  model_reasoning_summary  = "none"
-  show_raw_agent_reasoning = false
-  ```
+### 1.2 权限模型：无沙箱 + 按需人工审批 + 高危命令确定性询问
+直接关闭 OS 沙箱，命令以当前用户身份运行（天然具备常规读写与联网能力，不再需要 `[sandbox_workspace_write]`），同时保留审批询问交由人工确认：
 
-### 1.4 权限模型：无沙箱 + 按需人工审批 + 高危命令确定性询问
-直接关闭 OS 沙箱，命令以当前用户身份运行（天然具备常规读写与联网能力，不再需要 `[sandbox_workspace_write]` 或处理 Windows 沙箱的 `.git` 写权限 / `dubious ownership` 问题），同时保留审批询问交由人工确认：
-
-1. **顶层权限键值**（同步移除历史 `[sandbox_workspace_write]` 表）：
+1. **顶层权限键值**（仅在键缺失时写入，同步移除历史 `[sandbox_workspace_write]` 表）：
    ```toml
    sandbox_mode       = "danger-full-access"
    approval_policy    = "on-request"
@@ -94,16 +58,39 @@
    # <<< init-agent-workspace:codex-dangerous-rules <<<
    ```
 
+### 1.3 定制左下状态栏（上下文占比 + 累计 token）
+- **问题**：默认状态栏显示对话名称（`thread-name`），不显示上下文占比与累计 token；使用自定义模型目录时还可能因为缺少窗口字段而无法显示上下文百分比。
+- **决策**：
+  1. 在全局 `config.toml` 的 `[tui]` 下，若 `status_line` 不存在则写入推荐值（已存在时原样保留并提示差异）：
+     ```toml
+     [tui]
+     status_line = [
+         "model-with-reasoning",
+         "context-used",
+         "used-tokens",
+         "current-dir",
+     ]
+     ```
+  2. 若配置了自定义模型目录（`model_catalog_json`），确保每个模型条目均包含以下正整数字段（脚本会自动只读检查并告警，不擅自覆盖用户模型参数）：
+     ```json
+     {
+       "context_window": 1048576,
+       "max_context_window": 1048576,
+       "effective_context_window_percent": 95
+     }
+     ```
+  3. 若界面右下角出现 `⚠ N warnings · f2 to view`，按 `F2`（macOS 试 `fn+F2`）或输入 `/warnings` 查看并处理对应警告，不要修改 `status_line`。
+
 ---
 
 ## 二、怎么做（Agent 执行流程）
 
-不要手工编辑用户的 `config.toml` 或 `default.rules`，统一通过 `scripts/setup-codex-cli.mjs` 完成无损合并、备份、校验与失败自动回滚。
+不要手工编辑用户的 `config.toml` 或 `default.rules`，统一通过脚本（单独调用 `scripts/setup-codex-cli.mjs` 或通过一键入口脚本）完成无损合并、备份、校验与失败自动回滚。
 
-### 2.1 标准调用方式
+### 2.1 单独调用方式
 
 ```bash
-# 1. 可选：先预览变更（不落盘、不备份），确认现状
+# 1. 可选：先预览变更（不落盘、不备份），确认现状与差异
 node scripts/setup-codex-cli.mjs --dry-run --json
 
 # 2. 正式执行（推荐 Agent 始终加 --json 便于结构化解析）
@@ -111,17 +98,16 @@ node scripts/setup-codex-cli.mjs --json
 ```
 
 常用参数：
-- `--json`：输出结构化 JSON（包含变更项、备份路径、检查结果、告警与后续步骤）。
-- `--dry-run`：仅探测并计算预期变更，不写入磁盘。
+- `--json`：输出结构化 JSON（包含变更项、差异提示 `differences`、备份路径、检查结果、告警与后续步骤）。
+- `--dry-run`：仅探测并计算预期变更与差异，不写入磁盘、不创建备份。
 - `--codex-home <dir>`：覆盖默认的 `$CODEX_HOME` / `~/.codex`。
-- `--no-rules`：仅更新 `config.toml`，跳过 `rules/default.rules`。
-- `--reasoning-summary auto|none`：默认 `auto`；当用户反馈计时行仍被顶出时改用 `none`。
+- `--no-rules`：仅处理 `config.toml`，跳过 `rules/default.rules`。
 - `--no-backup`：不生成 `.bak-YYYYMMDD-HHMMSS` 备份文件（校验失败时仍会基于内存快照自动回滚）。
 
 ### 2.2 脚本内置护栏机制
 
 - **前置强校验**：执行前先检测 `PATH` 中的 `codex` 并运行 `codex --version`；若未安装直接以退出码 `4` 报错退出，**不触碰任何文件**。
-- **TOML 无损合并**：保留用户原有的 `[projects.*]`、`[mcp_servers.*]`、API Key 与注释；顶层键严格写入首个 `[table]` 之前；精确删除 `[sandbox_workspace_write]`；原地更新 `[tui].status_line`（兼容单行/多行数组）。全程 UTF-8 无 BOM，保留原换行符风格（CRLF / LF）。
+- **TOML 无损合并与只补缺失**：保留用户原有的 `[projects.*]`、`[mcp_servers.*]`、API Key、旧键与注释；缺失的顶层键严格写入首个 `[table]` 之前；已存在的目标键一律保留并在 `differences` 中提示差异；精确删除历史遗留 `[sandbox_workspace_write]`；仅在 `[tui].status_line` 缺失时补写。全程 UTF-8 无 BOM，保留原换行符风格（CRLF / LF）。
 - **规则零冗余收编与旧标记兼容迁移**：使用 `# >>> init-agent-workspace:codex-dangerous-rules >>>` / `# <<< init-agent-workspace:codex-dangerous-rules <<<` 托管块实现幂等更新；若旧文件中存在历史 `# >>> init-project:codex-dangerous-rules >>>` / `# <<< init-project:codex-dangerous-rules <<<` 托管块（含新旧标记并存等异常残留场景），脚本会原地兼容迁移并收敛为单一新托管块，同时保留块外用户自定义规则与注释；若旧文件中已手工写入无标记的同构 4 条规则，脚本会精确收编进托管块，**不产生重复规则**；若用户自定义修改过同类命令规则（例如改成 `forbidden`），脚本予以保留并在 `warnings` 中提示。
 - **备份 + 写后双校验 + 自动回滚**：仅在实际发生变更时创建带时间戳的 `.bak-*` 备份；写入后自动执行：
   1. `codex features list`（传入对应 `CODEX_HOME`，校验 TOML 真实可加载）。
@@ -132,7 +118,7 @@ node scripts/setup-codex-cli.mjs --json
 
 | 退出码 | 错误码（`error.code`） | 含义 | Agent 应对动作 |
 |---|---|---|---|
-| `0` | — | 成功（含已是目标状态的幂等成功） | 解析 JSON，向用户汇报变更、备份路径、任何 `warnings` 与收尾提示 |
+| `0` | — | 成功（含已是目标状态的幂等成功） | 解析 JSON，向用户汇报变更、差异、备份路径、任何 `warnings` 与收尾提示 |
 | `1` | `CONFIG_VERIFY_FAILED` / `RULES_VERIFY_FAILED` / `WRITE_FAILED` | 写入或校验失败（已自动回滚） | 查看 `error.details` 定位原因并向用户报告；确认已回滚 |
 | `2` | `INVALID_ARGS` | CLI 参数错误 | 修正调用参数后重跑 |
 | `3` | `PERMISSION_DENIED` | 无权访问 `$CODEX_HOME` 或执行 `codex`（常见于工作区沙箱限制） | 按宿主环境机制申请目录/命令权限后重试，切勿静默跳过校验 |
@@ -140,18 +126,15 @@ node scripts/setup-codex-cli.mjs --json
 
 ---
 
-## 三、完整合并参考模板与人工收尾
+## 三、空白环境推荐合并模板与人工收尾
 
-脚本最终确保全局 `config.toml` 包含以下合并状态：
+在空白环境中，脚本会生成如下推荐配置（已有配置时仅补齐缺失键）：
 
 ```toml
 # --- 顶层键（必须位于首个 [table] 之前） ---
-sandbox_mode             = "danger-full-access"
-approval_policy          = "on-request"
-approvals_reviewer       = "auto_review"
-web_search               = "live"
-model_reasoning_summary  = "auto"
-show_raw_agent_reasoning = false
+sandbox_mode       = "danger-full-access"
+approval_policy    = "on-request"
+approvals_reviewer = "auto_review"
 
 # --- 子表配置 ---
 [tui]
