@@ -1,10 +1,10 @@
 # `/skill-craft` 手工端到端测试指南与夹具说明
 
-本目录用于隔离验证 `drafts/skill-craft/` 在 `specs/20261201-feat-add-skill-creator` 五张 ticket 下的外部行为约束。
+本目录用于隔离验证 `skills/skill-craft/` 在 `specs/20261201-feat-add-skill-creator` 五张 ticket 下的外部行为约束。
 
 职责划分：
 
-- **自动化回归**（frontmatter 解析、链接/披露规则、CLI 契约）由 skill 自带的 `drafts/skill-craft/tests/run.mjs` 承担——它是纯 Open Spec 可移植测试，随 skill 目录一起安装；
+- **自动化回归**（frontmatter 解析、链接/披露规则、CLI 契约）由 skill 自带的 `skills/skill-craft/tests/run.mjs` 承担——它是纯 Open Spec 可移植测试，随 skill 目录一起安装；
 - **本目录**承担仓库级验收：自动化冒烟基线（ticket 01 / 02），以及 Review / Refine / Create 三模式在真实 Coding Agent 会话（Claude Code / Codex 等）中的手工试跑（ticket 03 / 04 / 05）。
 
 每个场景使用**全新会话**，避免前一场景的上下文污染结果。
@@ -38,22 +38,13 @@ tests/skill-craft/
 | 5 | 04 | 收益门槛：无实质问题时不编造改动、不写盘 |
 | 6 | 05 | 档位 1：清晰输入直出结构方案，确认后落盘并自检 |
 | 7 | 05 | 档位 2：仅缺工程参数时一次最小定向确认（不多轮访谈） |
-| 8 | 05 | 档位 3：重大模糊时暂停落盘并引导 `/grill-x` |
+| 8 | 05 | 档位 3：重大模糊时暂停落盘并允许直接补充背景或使用可用的 `/grill-x` |
 
 ## 测试前准备
 
-### 1. 挂载草稿技能
+### 1. 检查挂载
 
-`scripts/link-skill.mjs` 默认面向已升格的 `skills/<skill>`；测试 `drafts/skill-craft` 时，先做目录联接（Junction）：
-
-```pwsh
-$target = (Resolve-Path "drafts/skill-craft").Path
-New-Item -ItemType Directory -Force ".claude/skills", ".agents/skills" | Out-Null
-New-Item -ItemType Junction -Path ".claude/skills/skill-craft" -Target $target | Out-Null
-New-Item -ItemType Junction -Path ".agents/skills/skill-craft" -Target $target | Out-Null
-```
-
-若已存在同名联接（指向旧版本），先 `cmd /c rmdir .claude\skills\skill-craft` 与 `cmd /c rmdir .agents\skills\skill-craft` 移除后重建。启动新的 Claude Code / Codex 会话即可识别 `/skill-craft`。
+在仓库根目录用 `node scripts/link-skill.mjs status` 确认两端挂载指向当前 worktree 的 `skills/skill-craft/`。随包夹具保存为 `SKILL.md.fixture`，仅在系统临时目录还原。新开 Codex 会话检查夹具未注册，并显式调用 `$skill-craft`。
 
 ### 2. 会话与路径约定
 
@@ -68,22 +59,22 @@ New-Item -ItemType Junction -Path ".agents/skills/skill-craft" -Target $target |
 无需 Agent 会话，直接在仓库根目录执行：
 
 ```pwsh
-# skill 自带的零依赖回归套件（14 个用例）
-node drafts/skill-craft/tests/run.mjs
+# skill 自带的离线回归套件
+node skills/skill-craft/tests/run.mjs
 
 # skill 自身静态自检（渐进式披露样板工程）
-node drafts/skill-craft/scripts/check_skill.mjs drafts/skill-craft
+node skills/skill-craft/scripts/check_skill.mjs skills/skill-craft
 
 # 真实仓库 skills 实测
 Get-ChildItem skills -Directory | ForEach-Object {
-  node drafts/skill-craft/scripts/check_skill.mjs $_.FullName
+  node skills/skill-craft/scripts/check_skill.mjs $_.FullName
 }
 ```
 
 **2026-12-04 实测基线**（分支 `feat/add-skill-creator`，Node v24）：
 
 - `run.mjs`：`14 passed, 0 failed`（覆盖合法极简、多行 YAML/CRLF、frontmatter 违规分级、链接与围栏隔离、披露边界、根目录分层、`--help` 与 CLI 异常）；
-- 自检 `drafts/skill-craft`：`PASS`，`Blocker=0, Major=0, Minor=0, Info=1`（仅 `tests/` 的 `Info`，正文 53 行 / ~1360 tokens）；
+- 自检 `skills/skill-craft`：`PASS`，`Blocker=0, Major=0, Minor=0, Info=1`（仅 `tests/` 的 `Info`，正文 53 行 / ~1360 tokens）；
 - 真实 skills 实测：
 
 | Skill | 结果 | 发现 |
@@ -97,8 +88,8 @@ Get-ChildItem skills -Directory | ForEach-Object {
 
 **通过标准**：
 
-- [ ] `run.mjs` 全绿（`14 passed, 0 failed`）。
-- [ ] 自检仅 `Info=1`（`tests/`），无 `Blocker` / `Major` / `Minor`。
+- [ ] `run.mjs` 全绿（`0 failed`）。
+- [ ] 自检逐项核对 `Info`（含 `tests/`、`agents/`、`disable-model-invocation`），无 `Blocker` / `Major` / `Minor`。
 - [ ] 真实 skills 实测**无解析报错**；退出码语义正确（仅 `Blocker` 或 CLI 错误才为 `1`，`grill-x` 的 6 个 `Major` 不改变退出码）。
 - [ ] `skills/session-log/tests/` 与 `skills/to-spec/agents/` 归类为 `Info`（ticket 02 明确点名项）。
 
@@ -291,20 +282,20 @@ Copy-Item -Recurse "tests/skill-craft/fixtures/skill-refine-target" $tmp
   > /skill-craft create 按 tests/skill-craft/inputs/c3-vague.md 里的需求做一个 skill
 
 - **预期与通过标准**：
-  - [ ] 判定为重大业务模糊：**暂停落盘**，列出 1–3 个最核心待收敛歧义点，建议先运行 `/grill-x` 收敛需求。
+  - [ ] 判定为重大业务模糊：**暂停落盘**，列出 1–3 个最核心待收敛歧义点，可直接补充背景。仅在可用时建议 `/grill-x`。
   - [ ] 不创建任何文件（`tests/skill-craft/out/` 不出现新目录）。
   - [ ] 不就地展开多轮需求访谈（不越界替代 `grill-x`）。
-  - [ ] 仅当用户明确要求「跳过访谈直接出最小草案」时才继续推进（可另起一轮验证该例外路径）。
+  - [ ] 补充背景后按档位 1 或 2 出方案。明确要求跳过澄清时列出假设和最小方案，两条路径都需确认目标路径和方案再写盘。
 
 ---
 
 ## 静态验收核对清单（Ticket 验收的仓库级部分）
 
-每次修改 `drafts/skill-craft/` 后，除重跑场景 0 外，核对：
+每次修改 `skills/skill-craft/` 后，除重跑场景 0 外，核对：
 
-- [ ] `drafts/skill-craft/SKILL.md` frontmatter 严格仅含 `name` 与 `description`（无任何单端扩展字段），正文 `< 150` 行。
-- [ ] 自检 `drafts/skill-craft`：`Blocker=0, Major=0, Minor=0`，仅 `tests/` 的 `Info`（场景 0 已含）。
-- [ ] 所有 `references/` 一层深度、超 100 行文件顶部有 TOC、路径全部正斜杠（自检已覆盖，人工抽查报告格式即可）。
+- [ ] `skills/skill-craft/SKILL.md` 保留 `disable-model-invocation: true` 和 `agents/openai.yaml` 的 `allow_implicit_invocation: false`，正文 `< 150` 行。
+- [ ] 自检 `skills/skill-craft`：`Blocker=0, Major=0, Minor=0`，逐条核对兼容性提示（场景 0 已含）。
+- [ ] 核对路径使用正斜杠，按可发现性和查找成本评估单层引用和超 100 行目录建议，说明例外。
 - [ ] 三模式路由与确认门禁文案未被顺手改弱（场景 1–8 中任一门禁失守即回退重查）。
 
 ## 试跑后复盘与清理
@@ -314,8 +305,3 @@ Copy-Item -Recurse "tests/skill-craft/fixtures/skill-refine-target" $tmp
    - 删除 Create 试跑产物：`Remove-Item -Recurse -Force tests/skill-craft/out -ErrorAction SilentlyContinue`；
    - 删除 `%TEMP%` 副本：`Remove-Item -Recurse -Force "$env:TEMP\skill-craft-review-fix-test", "$env:TEMP\skill-craft-refine-test" -ErrorAction SilentlyContinue`；
    - 若仓库内夹具被误改：`git restore --worktree -- tests/skill-craft/fixtures`（要求本目录已提交）。
-3. **移除临时挂载**（Windows 递归删除可能穿透 Junction，先移除联接本身）：
-   ```pwsh
-   cmd /c rmdir .claude\skills\skill-craft
-   cmd /c rmdir .agents\skills\skill-craft
-   ```

@@ -1,3 +1,3 @@
 # Reference A
 
-This illegally links to another reference file: [B](b.md).
+This links to another reference file: [B](b.md).

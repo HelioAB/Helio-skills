@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Zero-dependency regression test entry point: verifies CLI, parser, and static rules in scripts/check_skill.mjs.
+ * Standalone regression test entry point: verifies CLI, parser, and static rules in scripts/check_skill.mjs.
  */
 
 import assert from "node:assert/strict";
@@ -15,7 +15,25 @@ import { parseFrontmatter } from "../scripts/check_skill.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT_PATH = path.resolve(__dirname, "../scripts/check_skill.mjs");
-const FIXTURES_DIR = path.resolve(__dirname, "fixtures");
+const PACKAGE_DIR = path.dirname(__dirname);
+
+function checkEntrypoints(dir = PACKAGE_DIR) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) checkEntrypoints(file);
+    else if (entry.name === "SKILL.md") assert.equal(dir, PACKAGE_DIR, file);
+  }
+  if (dir === PACKAGE_DIR) assert.ok(fs.existsSync(path.join(dir, "SKILL.md")));
+}
+
+function prepareFixtures(dest) {
+  fs.cpSync(path.join(__dirname, "fixtures"), dest, { recursive: true });
+  for (const entry of fs.readdirSync(dest, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const file = path.join(dest, entry.name, "SKILL.md");
+    if (fs.existsSync(file + ".fixture")) fs.renameSync(file + ".fixture", file);
+  }
+}
 
 let passedCount = 0;
 let failedCount = 0;
@@ -42,7 +60,12 @@ function runCheckJson(dirPath) {
   return { status: res.status, json, stderr: res.stderr };
 }
 
+const cases = [];
 function test(name, fn) {
+  cases.push({ name, fn });
+}
+
+function runTest({ name, fn }) {
   try {
     fn();
     passedCount += 1;
@@ -106,7 +129,7 @@ test("2b. CRLF line endings with block scalars and nested mappings parse accurat
     "  Line B",
     "metadata:",
     "  owner: \"helio\"",
-    "  tier: 1",
+    "  tier: \"1\"",
     "---",
     "",
     "# CRLF Body",
@@ -120,10 +143,10 @@ test("2b. CRLF line endings with block scalars and nested mappings parse accurat
   assert.equal(parsed.data.name, "crlf-skill");
   assert.equal(parsed.data.description, "First folded line second folded line.");
   assert.equal(parsed.data.compatibility, "Line A\nLine B");
-  assert.deepEqual(parsed.data.metadata, { owner: "helio", tier: 1 });
+  assert.deepEqual(parsed.data.metadata, { owner: "helio", tier: "1" });
 
   // Run CLI end-to-end against a real CRLF file in a temporary directory
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "skill-craft-crlf-"));
+  const tmpRoot = fs.mkdtempSync(path.join(FIXTURES_DIR, "skill-craft-crlf-"));
   const skillDir = path.join(tmpRoot, "crlf-skill");
   fs.mkdirSync(skillDir);
   fs.writeFileSync(path.join(skillDir, "SKILL.md"), crlfContent, "utf8");
@@ -135,6 +158,121 @@ test("2b. CRLF line endings with block scalars and nested mappings parse accurat
     assert.deepEqual(json.counts, { Blocker: 0, Major: 0, Minor: 0, Info: 0 });
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("2c. YAML syntax, quoted colons, URLs, comments, block scalars and CRLF locations", () => {
+  const dir = path.join(FIXTURES_DIR, "demo");
+  fs.mkdirSync(dir);
+  const check = (value, newline = "\n") => {
+    const lines = ["---", "name: demo", "description: " + value, "---", "Summarize each report."];
+    fs.writeFileSync(path.join(dir, "SKILL.md"), lines.join(newline));
+    return runCheckJson(dir);
+  };
+  for (const newline of ["\n", "\r\n"]) {
+    const bad = check("Use when: writing reports", newline);
+    assert.equal(bad.status, 1);
+    assert.ok(bad.json.findings.some(f => f.rule === "frontmatter-invalid" && f.severity === "Blocker" && f.line === 3));
+    assert.match(runCli([dir]).stdout, /frontmatter-invalid/);
+    for (const value of ['"Use when: writing reports"', "Visit https://example.org:8080/path", "Reports # when: now", "|-" + newline + "  Use when: writing reports"]) {
+      const good = check(value, newline);
+      assert.equal(good.status, 0);
+      assert.deepEqual(good.json.findings, []);
+    }
+  }
+  const unknown = check("!custom reports");
+  assert.equal(unknown.status, 1);
+  assert.ok(unknown.json.findings.some(f => f.rule === "frontmatter-incomplete" && f.line === 3));
+});
+
+test("2e. Disallowed raw YAML control characters report frontmatter-invalid at exact line; escapes, tabs, and emoji pass", () => {
+  const dir = path.join(FIXTURES_DIR, "yaml-chars");
+  fs.mkdirSync(dir, { recursive: true });
+  const check = (fmLines) => {
+    const content = ["---", "name: yaml-chars", ...fmLines, "---", "Run check.", ""].join("\n");
+    fs.writeFileSync(path.join(dir, "SKILL.md"), content, "utf8");
+    return runCheckJson(dir);
+  };
+
+  for (const [desc, expectedLine] of [
+    [["description: bad\u0000text"], 3],
+    [["description: bad\u0001text"], 3],
+    [["description: ok", "compatibility: bad\u007ftext"], 4],
+    [["description: ok", "compatibility: bad\u0080text"], 4],
+  ]) {
+    const { status, json } = check(desc);
+    assert.equal(status, 1);
+    assert.equal(json.passed, false);
+    const f = json.findings.find((item) => item.rule === "frontmatter-invalid");
+    assert.ok(f, `Expected frontmatter-invalid for ${JSON.stringify(desc)}`);
+    assert.equal(f.severity, "Blocker");
+    assert.equal(f.source, "Open Spec");
+    assert.equal(f.line, expectedLine);
+  }
+
+  for (const fmLines of [
+    ['description: "Escaped \\u0000 and \\x01 are valid YAML."'],
+    ["description: Tab\tin scalar and emoji \u{1F680} are valid."],
+  ]) {
+    const { status, json } = check(fmLines);
+    assert.equal(status, 0);
+    assert.equal(json.passed, true);
+    assert.deepEqual(json.findings, []);
+  }
+});
+
+test("2f. Unresolved YAML aliases report frontmatter-invalid at alias line; alias bombs remain frontmatter-incomplete", () => {
+  const dir = path.join(FIXTURES_DIR, "yaml-aliases");
+  fs.mkdirSync(dir, { recursive: true });
+  const check = (fmLines) => {
+    const content = ["---", "name: yaml-aliases", ...fmLines, "---", "Run check.", ""].join("\n");
+    fs.writeFileSync(path.join(dir, "SKILL.md"), content, "utf8");
+    return runCheckJson(dir);
+  };
+
+  for (const [fmLines, expectedLine] of [
+    [["description: Write reports.", "metadata: *missing"], 4],
+    [["description: Write reports.", "metadata:", "  nested: *missing"], 5],
+    [["description: *later", "metadata: &later hi"], 3],
+  ]) {
+    const { status, json } = check(fmLines);
+    assert.equal(status, 1);
+    assert.equal(json.passed, false);
+    const f = json.findings.find((item) => item.rule === "frontmatter-invalid");
+    assert.ok(f, `Expected frontmatter-invalid for ${JSON.stringify(fmLines)}`);
+    assert.equal(f.severity, "Blocker");
+    assert.equal(f.source, "Open Spec");
+    assert.equal(f.line, expectedLine);
+  }
+
+  // Valid defined alias passes
+  const validAlias = check(['description: &d "Write reports."', "compatibility: *d"]);
+  assert.equal(validAlias.status, 0);
+  assert.equal(validAlias.json.passed, true);
+  assert.deepEqual(validAlias.json.findings, []);
+
+  // Resource exhaustion alias bomb stays frontmatter-incomplete
+  const bomb = check([
+    "description: Write reports.",
+    "a: &a [1, 1, 1, 1, 1]",
+    "b: &b [*a, *a, *a, *a, *a]",
+    "c: &c [*b, *b, *b, *b, *b]",
+    "d: &d [*c, *c, *c, *c, *c]",
+  ]);
+  assert.equal(bomb.status, 1);
+  assert.equal(bomb.json.passed, false);
+  const bombFinding = bomb.json.findings.find((item) => item.rule === "frontmatter-incomplete");
+  assert.ok(bombFinding);
+  assert.equal(bombFinding.severity, "Blocker");
+  assert.equal(bombFinding.source, "Validation incomplete");
+});
+
+test("2d. Preserve typed mapping keys and field lines", () => {
+  for (const mapping of [' {1: numeric, "1": quoted}', '\n  1: numeric\n  "1": quoted']) {
+    const parsed = parseFrontmatter(`---\n# comment\nmetadata:${mapping}\n---`);
+    assert.ok(parsed.ok);
+    assert.equal(parsed.keyLines.metadata, 3);
+    assert.deepEqual(parsed.typedData.get("metadata"), new Map([[1, "numeric"], ["1", "quoted"]]));
   }
 });
 
@@ -181,23 +319,140 @@ test("3d. Oversized description (>1024 chars) reports Blocker and exits 1", () =
   assert.equal(hasFinding(json, "description-too-long", "Blocker", "SKILL.md"), true);
 });
 
-test("3e. Reserved words, angle brackets, oversized compatibility, unknown keys, placeholders (Major) and host extensions (Info) classify cleanly with exit code 0", () => {
+test("3e. Oversized compatibility, unknown keys, placeholders (Major) and host extensions (Info) classify cleanly with exit code 0", () => {
   const { status, json } = runCheckJson(path.join(FIXTURES_DIR, "claude-reserved-and-desc"));
   assert.equal(status, 0);
   assert.equal(json.passed, true);
   assert.equal(json.counts.Blocker, 0);
-  assert.equal(hasFinding(json, "name-reserved-word", "Major", "SKILL.md"), true);
-  assert.equal(hasFinding(json, "description-angle-brackets", "Major", "SKILL.md"), true);
+  assert.equal(hasFinding(json, "name-reserved-word"), false);
+  assert.equal(hasFinding(json, "description-angle-brackets"), false);
   assert.equal(hasFinding(json, "compatibility-invalid", "Major", "SKILL.md"), true);
   assert.equal(hasFinding(json, "frontmatter-unknown-key", "Major", "SKILL.md"), true);
   assert.equal(hasFinding(json, "placeholder-remnant", "Major", "SKILL.md"), true);
   // Both known Claude Code host-extension keys should be classified as Info
   const hostExtFindings = json.findings.filter((f) => f.rule === "frontmatter-host-extension");
   assert.equal(hostExtFindings.length, 2);
+  assert.deepEqual(hostExtFindings.map(f => [f.source, f.line]), [["Compatibility", 5], ["Compatibility", 6]]);
+  assert.equal(json.findings.find(f => f.rule === "compatibility-invalid").source, "Open Spec");
   assert.ok(hostExtFindings.every((f) => f.severity === "Info"));
   // Inline code `[TODO: example]` must not be flagged as a second placeholder finding
   const placeholderFindings = json.findings.filter((f) => f.rule === "placeholder-remnant");
   assert.equal(placeholderFindings.length, 1);
+});
+
+test("3f. Host-specific restrictions are absent from generic checks", () => {
+  for (const [name, description] of [
+    ["claude-notes", "Write reports"],
+    ["notes", "Write reports < 500 words"],
+    ["claude-notes", "Write reports < 500 words"],
+  ]) {
+    const dir = path.join(FIXTURES_DIR, name);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "SKILL.md"), `---\nname: ${name}\ndescription: ${description}\n---\nWrite notes.\n`);
+    const { status, json } = runCheckJson(dir);
+    assert.equal(status, 0);
+    assert.deepEqual(json.findings, []);
+  }
+});
+
+test("3g. metadata and allowed-tools type validation (containers, keys, values, flow/block, dual error & valid control)", () => {
+  const dir = path.join(FIXTURES_DIR, "field-types-check");
+  fs.mkdirSync(dir, { recursive: true });
+  const check = (extraLines) => {
+    const content = ["---", "name: field-types-check", "description: Validate optional Open Spec field types.", ...extraLines, "---", "Run field checks.", ""].join("\n");
+    fs.writeFileSync(path.join(dir, "SKILL.md"), content, "utf8");
+    return runCheckJson(dir);
+  };
+
+  // Invalid metadata containers (standalone)
+  for (const line of ["metadata: wrong", "metadata: [a, b]", "metadata: null"]) {
+    const { status, json } = check([line]);
+    assert.equal(status, 0);
+    assert.equal(json.passed, true);
+    assert.equal(json.counts.Major, 1);
+    const f = json.findings.find((item) => item.rule === "metadata-invalid");
+    assert.ok(f, `Expected metadata-invalid for '${line}'`);
+    assert.equal(f.severity, "Major");
+    assert.equal(f.source, "Open Spec");
+    assert.equal(f.line, 4);
+  }
+
+  // Invalid metadata keys & values (flow and block mappings)
+  const badMetaCases = [
+    ['metadata: {1: "a"}'],
+    ["metadata:", '  1: "a"'],
+    ["metadata: {version: 1}"],
+    ["metadata:", "  version: 1"],
+    ["metadata: {flag: true}"],
+    ["metadata:", "  tags:", "    - a"],
+    ["metadata:", "  nested:", '    a: "b"'],
+  ];
+  for (const lines of badMetaCases) {
+    const { status, json } = check(lines);
+    assert.equal(status, 0);
+    assert.equal(json.counts.Major, 1);
+    const f = json.findings.find((item) => item.rule === "metadata-invalid");
+    assert.ok(f, `Expected metadata-invalid for ${JSON.stringify(lines)}`);
+    assert.equal(f.severity, "Major");
+    assert.equal(f.source, "Open Spec");
+    assert.equal(f.line, 4);
+  }
+
+  // Standalone allowed-tools invalid cases (flow array, block array, empty string, comma/semicolon/multiline/tab delimited)
+  for (const lines of [
+    ["allowed-tools: [Read, Write]"],
+    ["allowed-tools:", "  - Read", "  - Write"],
+    ['allowed-tools: ""'],
+    ["allowed-tools: Read,Write"],
+    ["allowed-tools: Read, Write"],
+    ["allowed-tools: Bash(git:*), Read"],
+    ["allowed-tools: Read; Write"],
+    ["allowed-tools: |-", "  Read", "  Write"],
+    ['allowed-tools: "Read\\tWrite"'],
+  ]) {
+    const { status, json } = check(lines);
+    assert.equal(status, 0);
+    assert.equal(json.passed, true);
+    assert.equal(json.counts.Major, 1);
+    const f = json.findings.find((item) => item.rule === "allowed-tools-invalid");
+    assert.ok(f, `Expected allowed-tools-invalid for ${JSON.stringify(lines)}`);
+    assert.equal(f.severity, "Major");
+    assert.equal(f.source, "Open Spec");
+    assert.equal(f.line, 4);
+  }
+
+  // Spec Section 3 dual-error example: both Major findings reported with exact lines, exit 0
+  const dual = check(["metadata: wrong", "allowed-tools: [Read, Write]"]);
+  assert.equal(dual.status, 0);
+  assert.equal(dual.json.passed, true);
+  assert.equal(dual.json.counts.Blocker, 0);
+  assert.equal(dual.json.counts.Major, 2);
+  const metaErr = dual.json.findings.find((f) => f.rule === "metadata-invalid");
+  const toolsErr = dual.json.findings.find((f) => f.rule === "allowed-tools-invalid");
+  assert.ok(metaErr && toolsErr);
+  assert.equal(metaErr.severity, "Major");
+  assert.equal(metaErr.source, "Open Spec");
+  assert.equal(metaErr.line, 4);
+  assert.equal(toolsErr.severity, "Major");
+  assert.equal(toolsErr.source, "Open Spec");
+  assert.equal(toolsErr.line, 5);
+  const dualHuman = runCli([dir]);
+  assert.equal(dualHuman.status, 0);
+  assert.match(dualHuman.stdout, /metadata-invalid.*Open Spec.*SKILL\.md:4/);
+  assert.match(dualHuman.stdout, /allowed-tools-invalid.*Open Spec.*SKILL\.md:5/);
+
+  // Spec Section 3 positive control + quoted numeric strings (flow & block) + valid allowed-tools patterns
+  for (const lines of [
+    ['metadata: {version: "1"}', "allowed-tools: Read Write"],
+    ["metadata:", '  "1": "2"', '  version: "1.0"', "allowed-tools: Bash(git:*) Read"],
+    ["allowed-tools: Bash(git log --format=%H,%s) Read"],
+    ["allowed-tools: >-", "  Read", "  Write"],
+  ]) {
+    const { status, json } = check(lines);
+    assert.equal(status, 0);
+    assert.equal(json.passed, true);
+    assert.deepEqual(json.findings, []);
+  }
 });
 
 // --- 4. Links, paths, and fenced code isolation ---
@@ -235,6 +490,13 @@ test("5a. Progressive disclosure: nested references, orphan references, unrefere
   assert.equal(json.passed, true);
   assert.equal(json.counts.Blocker, 0);
 
+  const nested = json.findings.find(f => f.rule === "nested-reference");
+  assert.equal(nested.source, "Engineering guidance");
+  assert.equal(nested.line, 3);
+  const toc = json.findings.find(f => f.rule === "long-reference-no-toc");
+  assert.equal(toc.source, "Engineering guidance");
+  assert.equal(toc.line, 1);
+  assert.match(runCli([fixture]).stdout, /Engineering guidance.*references\/a.md:3/);
   assert.equal(json.metrics.referenceFiles, 5);
   assert.equal(json.metrics.scriptFiles, 2);
   assert.equal(json.metrics.assetFiles, 2);
@@ -254,7 +516,7 @@ test("5a. Progressive disclosure: nested references, orphan references, unrefere
 });
 
 test("5b. Body line and estimated token budget thresholds: 300 clean, 301 Minor, 500 Major, >=5000 tokens Major", () => {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "skill-craft-budget-"));
+  const tmpRoot = fs.mkdtempSync(path.join(FIXTURES_DIR, "skill-craft-budget-"));
   const makeTempSkill = (name, bodyLines) => {
     const dir = path.join(tmpRoot, name);
     fs.mkdirSync(dir);
@@ -345,5 +607,20 @@ test("7b. Missing args, unknown options, missing paths, and non-directory paths 
   assert.equal(parsedNotDir.error.code, "NOT_A_DIRECTORY");
 });
 
+checkEntrypoints();
+const tempDir = fs.realpathSync(os.tmpdir());
+const relative = path.relative(fs.realpathSync(PACKAGE_DIR), tempDir);
+assert.ok(path.isAbsolute(relative) || relative === ".." || relative.startsWith(".." + path.sep),
+  "Choose a system temporary directory outside the skill package");
+const FIXTURES_DIR = fs.mkdtempSync(path.join(tempDir, "skill-craft-fixtures-"));
+try {
+  prepareFixtures(FIXTURES_DIR);
+  checkEntrypoints();
+  cases.forEach(runTest);
+} finally {
+  fs.rmSync(FIXTURES_DIR, { recursive: true, force: true });
+  checkEntrypoints();
+}
+
 process.stdout.write(`\nSummary: ${passedCount} passed, ${failedCount} failed\n`);
-process.exit(failedCount > 0 ? 1 : 0);
+process.exitCode = failedCount > 0 ? 1 : 0;

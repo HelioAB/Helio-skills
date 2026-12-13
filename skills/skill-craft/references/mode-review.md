@@ -93,5 +93,5 @@ Generate **3–5** realistic positive and negative examples (at least 2 `should-
 If, after reading the report, the user explicitly picks some or all items to adopt in the same session (e.g. "fix Blockers only", "adopt items 1 and 3", or "fix all"):
 
 1. **Follow through directly without re-entering Refine**: Limit edits strictly to the user-confirmed items; do not bundle unconfirmed extra rewrites.
-2. **Verify script changes by running them**: If fixes touch executable scripts in `scripts/`, run them afterward to verify behavior and exit codes.
+2. Apply the shared Safe Verification and Retries rules only to adopted fixes. Report actual results, simulated coverage, skipped checks, remaining findings and reasons for stopping.
 3. **Re-run static check and report deltas**: After edits complete, re-run `check_skill.mjs <target-skill-dir> --json` and present a concise before/after comparison table (`SKILL.md` body lines and estimated token deltas, severity counts, and broken-link clearance) without silently expanding scope.

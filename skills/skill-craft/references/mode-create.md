@@ -12,7 +12,7 @@
 
 ## 1. Mode Boundaries and Pure Open Spec Constraints
 
-- **No Multi-Round Requirements Interviews**: Business goals, core boundaries, and domain decisions are converged upstream by `grill-x`. This mode accepts already-clarified input, or performs at most one minimal confirmation for skill engineering parameters that directly affect disk layout.
+- **No Multi-Round Requirements Interviews**: Accept business context from the user or an upstream workflow such as `grill-x`. This mode accepts already-clarified input, or performs at most one minimal confirmation for skill engineering parameters that directly affect disk layout.
 - **Pure Open Spec Output**: Organize directories strictly under the cross-platform **Open Spec** (`SKILL.md` required; `references/`, `scripts/`, `assets/` added only on demand). Use only standard frontmatter fields (`name`, `description`, etc.) by default; never generate Claude Code host-extension fields or OpenAI Codex `agents/openai.yaml` by default. Only when the user explicitly requests or discusses **Host Extensions**, conditionally read the cross-platform portability quick reference and explain the compatibility impact.
 - **Do Not Hardcode Host Repository Directories**: Never assume or hardcode a host repository's private directory conventions. If the user has not specified a target path, provide an explicit suggested path in the structural proposal for the user to approve.
 - **Author Directly to Spec**: Do not rely on scaffolding init scripts. After confirmation, write complete files directly with zero placeholder remnants, and do not generate non-agent documentation such as `README.md` or `CHANGELOG.md`.
@@ -26,13 +26,15 @@ When entering **Create mode**, classify input clarity into one of three tiers:
 | :--- | :--- | :--- |
 | **Tier 1: Clear Input** | The user provides a spec document, converged design summary, explicit requirements, or wants to capture a workflow already proven in the current conversation | **Proceed directly to structural planning**: extract goals, trigger context, inputs/outputs, and constraints, and output the concise structural proposal without re-interviewing |
 | **Tier 2: Missing Engineering Parameters Only** | Business goals and core workflow are clear, but skill engineering parameters that directly affect authoring are missing (target output path, positive/negative trigger boundaries, script vs. prose split) | **Single minimal targeted confirmation**: do not start a multi-round Q&A; fold the missing items and recommended defaults into the concise structural proposal for one-shot confirmation or adjustment |
-| **Tier 3: Major Business Ambiguity** | Business goals, core boundaries, or the workflow itself are broadly vague (e.g. a single sentence like "make me a coding skill") | **Pause authoring and redirect to `grill-x`**: list the 1–3 highest-leverage open ambiguities and recommend running `grill-x` first to converge requirements and boundaries; proceed directly to a minimal draft only if the user explicitly asks to skip the interview |
+| **Tier 3: Major Business Ambiguity** | The goal, scope or workflow is too vague to choose a design | Pause authoring. Ask 1–3 questions that change the design, such as what task to automate, what input to accept and what output counts as success. Offer `grill-x` if available. Always allow the user to supply context directly in one reply. |
+
+When `grill-x` is unavailable, use the same questions without requiring another tool. Avoid a multi-round interview. Once the goal is clear, use Tier 1 or 2. If explicitly asked to skip clarification, state assumptions in a minimal proposal. The path and confirmation gate still apply.
 
 ## 3. Execution Steps
 
 ### Step 1: Input Triage and Requirements Extraction
 
-1. Apply the Section 2 three-tier handoff guardrail to determine the path; if Tier 3 triggers, pause authoring and recommend `grill-x` first.
+1. Apply the Section 2 three-tier handoff guardrail to determine the path; pause at Tier 3 until the user provides context or requests a proposal with assumptions.
 2. Extract the core elements from the user's spec, consensus summary, or current conversation workflow:
    - Core responsibilities and explicit non-goals;
    - Trigger context (authentic intent phrases, whether explicit-only invocation is required) and exclusion boundaries;
@@ -46,11 +48,12 @@ Design the structure against the 8-dimension **Rubric**, and before writing any 
 1. **Target Output Path**: Restate for confirmation if provided by the user; otherwise suggest an explicit path grounded in the current workspace (without hardcoding host-repo private directories) for the user to approve.
 2. **Directory Layout and File Split (Respect the Payoff Threshold)**:
    - Keep short, single-responsibility skills without large conditional branches (e.g. `< 150` lines) as a single `SKILL.md`; refuse to split for the sake of splitting.
-   - Split into single-depth `references/` only when substantial volume or mode/conditional branches exist, and document when to read each file.
+   - Prefer direct links to `references/` only when substantial volume or mode/conditional branches exist, and document when to read each file.
    - Add `scripts/` only when repetitive mechanical checks, format conversions, or fragile calculations exist, and specify each script's responsibility and invocation.
 3. **Pure Open Spec `name` and `description` Draft**:
-   - `name`: Exact match with the target directory name, 1–64 characters, lowercase letters/digits/hyphens only, no leading/trailing `-` or consecutive `--`, no reserved words (`anthropic`, `claude`).
-   - `description`: Third-person statement of **What** it does, **When** to use it, and exclusion boundaries; `<= 1,024` characters; no `<` or `>`. If explicit-only invocation is needed, state it only in the `description` wording by default.
+   - `name`: Exact match with the target directory name, 1–64 characters, lowercase letters/digits/hyphens only, no leading/trailing `-` or consecutive `--`.
+   - `description`: Third-person statement of **What** it does, **When** to use it, and exclusion boundaries; `<= 1,024` characters. If explicit-only invocation is needed, state it only in the `description` wording by default.
+   - Optional Open Spec fields (include only when needed): `metadata` must be a string-to-string YAML mapping (quote numeric or boolean scalars, e.g. `metadata: { version: "1" }`); `allowed-tools` must be a space-delimited string (e.g. `allowed-tools: Read Write`), not a YAML list.
 4. **Core Workflow Skeleton and Degrees of Freedom**: Summarize the `SKILL.md` section outline, high/medium/low freedom calibration, rationale for script boundaries, key guardrails, and lightweight DoD.
 5. **Minimal Engineering Confirmations (if any)**: Consolidate engineering decisions needing user confirmation alongside recommended defaults.
 
@@ -61,18 +64,18 @@ Pause disk writes and wait for explicit user approval before executing Step 3.
 After user confirmation, create and write all files directly while enforcing these guardrails:
 
 - **Concise and Precise**: Follow the "the model is already smart" principle to strip generic textbook explanations; favor imperative sentences and briefly explain the why behind constraints instead of spamming ALL-CAPS `MUST`/`ALWAYS`; provide a single default path plus necessary exceptions.
-- **Progressive Disclosure and Path Hygiene**: Use forward slashes `/` for all relative links and paths; keep `references/` strictly single-depth (linked directly from `SKILL.md` only, with no cross-links between reference files); include a Table of Contents (TOC) near the top of any reference file over `100` lines; specify in `SKILL.md` when to read each file.
+- Use forward slashes for paths. Treat direct links and TOCs as engineering guidance. Link required material from `SKILL.md` with loading conditions so readers find it in one step. Keep useful optional cross-links. For files over 100 lines, add a TOC when it reduces lookup time. Sequential guides may need none.
 - **Script Engineering Quality**: If `scripts/` includes executable scripts, follow **Solve, don't punt** (graceful errors, `--help` support, explicit exit codes, no uncaught raw stack traces), and clearly distinguish in `SKILL.md` between running a script directly versus reading it.
 - **Zero Remnants and Pure Open Spec**: Leave no scaffolding placeholders, generate no redundant documentation, and never inject unconfirmed **Host Extensions**.
 
 ### Step 4: Script Verification and Static Self-Check
 
-1. **Script Verification**: If the new skill includes executable scripts, actually run them to verify the happy path, `--help`, error handling on invalid inputs, and exit codes.
+1. Apply the shared Safe Verification and Retries rules to newly created scripts.
 2. **Static Self-Check**: Run the deterministic static check script against the newly created directory:
    ```bash
    node <skill-craft-dir>/scripts/check_skill.mjs <new-skill-dir> --json
    ```
-3. Fix any `Blocker`, `Major`, or unexpected `Minor` findings immediately and re-run until clean.
+3. Correct actionable findings within the confirmed proposal and recheck under the shared retry limits.
 4. Deliver the file manifest, script verification results, and static check metrics using the Section 5.2 report template.
 
 ## 4. Lightweight Trigger Examples
@@ -128,9 +131,9 @@ Please confirm this proposal (or indicate any path, structure, or wording adjust
 - <list of remaining created references / scripts / assets files>
 
 ### Script Verification
-- <commands run and exit code results; write "No script files" if none>
+- <actual results, simulations, skipped checks and reasons, or "No script files">
 
 ### Static Check Results
 - **Counts**: `Blocker: 0` / `Major: 0` / `Minor: 0` / `Info: n`
-- **Conclusion**: <passed self-check; list any user-approved Info items factually>
+- **Conclusion**: <status, all remaining findings, any reason for stopping>
 ```

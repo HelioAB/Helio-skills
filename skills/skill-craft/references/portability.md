@@ -2,13 +2,15 @@
 
 This is a conditional reference. Load it **only** when the target skill contains or discusses **Host Extensions**.
 
+Names containing `claude` or `anthropic` and comparisons like `reports < 500 words` pass generic checks. Cite a documented restriction for the target host before adding an Info notice. Direct links and TOCs for long references are engineering guidance for discoverability and lookup cost. Optional cross-links and sequential guides can justify exceptions.
+
 ## 1. Three Specification Layers Compared
 
 | Aspect | Core **Open Spec** (Sole Normative Baseline) | Claude Code Host Extension | OpenAI Codex Host Extension |
 | :--- | :--- | :--- | :--- |
 | **Role** | Cross-platform lowest common denominator; works consistently across hosts | Claude Code host-specific frontmatter and runtime enhancements | Codex standalone metadata file decoupling UI and invocation policy |
 | **Standard Layout** | `SKILL.md`, `scripts/`, `references/`, `assets/` | `.claude/skills/<name>/` (same internal layout) | `.agents/skills/<name>/`, plus optional `agents/openai.yaml` |
-| **Frontmatter Fields** | `name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools` | Adds host-specific fields directly to `SKILL.md` frontmatter | Keeps `SKILL.md` frontmatter minimal; puts host config in `agents/openai.yaml` |
+| **Frontmatter Fields** | `name`, `description`, `license`, `compatibility`, `metadata` (string-to-string map, e.g. `{ version: "1" }`), `allowed-tools` (space-delimited string, e.g. `Read Write`) | Adds host-specific fields directly to `SKILL.md` frontmatter | Keeps `SKILL.md` frontmatter minimal; puts host config in `agents/openai.yaml` |
 | **Behavior When Unrecognized** | Must be supported by all compliant hosts | Non-Claude Code hosts may silently ignore; strict validators may reject | Non-Codex hosts ignore the `agents/` directory |
 
 ## 2. Common Host Extensions

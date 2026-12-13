@@ -16,18 +16,15 @@ A meta-skill for personal skill development, using the pure **Open Spec** (Agent
 
 ## Mode Routing
 
-Route based on user intent (invocation prefix varies by host, e.g. `/` or `$`), and load only the corresponding single-depth reference documents on demand:
+After explicit invocation, load the [rubric](references/rubric.md) and only the matching workflow.
 
-| Input Pattern | Target Mode | Required Reference Docs |
-| :--- | :--- | :--- |
-| `review <path>` or "review/check/audit `<path>`" | **Review mode** (read-only) | [references/mode-review.md](references/mode-review.md), [references/rubric.md](references/rubric.md) |
-| `refine <path> [requirements]` or "refine/refactor/trim `<path>`" | **Refine mode** | [references/mode-refine.md](references/mode-refine.md), [references/rubric.md](references/rubric.md) |
-| `create <goal/spec>` or "create/build `<skill>`" | **Create mode** | [references/mode-create.md](references/mode-create.md), [references/rubric.md](references/rubric.md) |
-| `<path>` (path only, no explicit action verb) | Default to read-only **Review mode** | Same as Review mode |
+| Input | Workflow | Before writing |
+| --- | --- | --- |
+| `review <path>`, check, audit, or a path alone | [Review](references/mode-review.md) | Return a read-only report. In the same session, fix only items the user explicitly adopts and rerun the check. |
+| `refine <path>`, refactor or trim | [Refine](references/mode-refine.md) | Capture the baseline and wait for confirmation of a minimal change list with reasons. |
+| `create <goal/spec>` or build a skill | [Create](references/mode-create.md) | Wait for confirmation of a structural proposal including the target path. |
 
-### Conditional Loading Rule
-
-- Load [references/portability.md](references/portability.md) **only** when the target skill or current discussion involves **Host Extensions** (Claude Code frontmatter extension fields or OpenAI Codex `agents/openai.yaml`). Otherwise skip it to conserve context budget.
+Load [portability guidance](references/portability.md) only when a host extension is detected or discussed, such as Claude Code frontmatter extensions or Codex `agents/openai.yaml`. Skip it for ordinary targets.
 
 ## Static Check Invocation Contract
 
@@ -39,20 +36,13 @@ node <skill-craft-dir>/scripts/check_skill.mjs <target-skill-dir> --json
 
 - Replace `<skill-craft-dir>` with this skill's directory; supports `--json` (for structured aggregation) and `--help` (for full usage).
 - Exit code semantics: `0` means no `Blocker` (`Major`/`Minor`/`Info` may still be present); `1` means at least one `Blocker` or invalid arguments/path.
+- The checker bundles YAML 1.2 support in `scripts/vendor/yaml.mjs`. Report `frontmatter-incomplete` separately from invalid syntax. List skipped checks and the reason whenever validation stops early. Never claim a pass for unchecked items.
 - The script owns objective metrics and mechanical rules; the model focuses on semantic judgment using the script output and the **Rubric**.
 
-## Shared Confirmation Gate
+## Safe Verification and Retries
 
-Strictly enforce the human confirmation boundary for each mode before writing to disk; never make silent edits or unauthorized writes:
-
-- **Review mode**: Strictly read-only; output only a structured severity-classified diagnostic report. Perform follow-up fixes and re-run the **Static Check** only after the user explicitly names specific items to adopt in the same session.
-- **Refine mode**: Present a minimal necessary change list with rationale first; apply edits and run a regression comparison only after user confirmation.
-- **Create mode**: Present a concise structural proposal (including an explicit suggested path) first; write to disk and run self-checks only after user confirmation.
-
-## Reference Index & Loading Triggers
-
-- [references/mode-review.md](references/mode-review.md): Read when entering **Review mode** (or the path-only default entry). Covers the read-only review workflow, report template, on-demand trigger examples, and same-session follow-up fix rules.
-- [references/mode-refine.md](references/mode-refine.md): Read when entering **Refine mode**. Covers baseline **Static Check**, targeted root-cause diagnosis, minimal change list **Confirmation Gate**, controlled execution, and regression comparison template.
-- [references/mode-create.md](references/mode-create.md): Read when entering **Create mode**. Covers the three-tier handoff guardrail with `grill-x`, concise structural proposal **Confirmation Gate**, on-demand trigger examples, pure **Open Spec** authoring, and static self-checks.
-- [references/rubric.md](references/rubric.md): Read when performing review or design quality judgments. Defines the 8 orthogonal dimensions, the boundary between **Static Check** and semantic review, the four-tier **Severity** levels, payoff thresholds, and restraint principles.
-- [references/portability.md](references/portability.md): Read on demand only when Claude Code / OpenAI Codex **Host Extensions** are detected or discussed. Provides cross-platform compatibility guidance.
+- Keep pure Review read-only. Run the bundled checker and inspect target code without executing it, even for `--help`.
+- After confirmed Create, Refine or adopted Review fixes, inspect each new or changed script and its dependencies for side effects before running any command. For local transformations, run isolated sample inputs in a temporary directory and check output, help, invalid input and exit codes.
+- File edits alone do not authorize publication, notifications or deletion of real data. Prefer a verified dry run, mock service or disposable resource. Check that all effects are isolated. Only perform a real change when existing authorization covers that operation and target.
+- If no safe test exists, continue independent checks. Report actual results, simulated coverage, omitted behavior and reasons separately. If an operation may have taken effect, check its state read-only and avoid repeating it while the outcome is uncertain.
+- Recheck after an approved correction. Stop retrying when the same finding recurs without new evidence or the next fix exceeds approved scope. Report the reason and remaining findings, including nonblocking ones.

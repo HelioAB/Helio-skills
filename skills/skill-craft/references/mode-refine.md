@@ -33,7 +33,7 @@ Record the baseline metrics (`skillMdTotalLines`, `skillMdBodyLines`, `estimated
 1. Read the full target `SKILL.md`, and read relevant `references/` docs and `scripts/` files on demand based on user requests or static findings.
 2. Combine user-reported issues, improvement goals, or empirical feedback with the 8-dimension **Rubric** (Dimensions 1–8) to identify root causes rather than surface symptoms:
    - Trigger inaccuracy: distinguish missing intent phrases in `description` (under-trigger), overly broad boundaries (over-trigger), and missing body constraints;
-   - Context bloat: distinguish redundant textbook explanations or repeated preamble from conditional branch rules that belong in single-depth `references/`;
+   - Context bloat: distinguish redundant textbook explanations or repeated preamble from conditional branch rules that belong in `references/`;
    - Execution fragility: evaluate whether mechanical calculations or error-prone logic should move into `scripts/`, or whether scripts need clearer errors and `--help` (Solve, don't punt);
    - Structure and link defects: merge objective `Blocker` / `Major` / `Minor` findings from the static check.
 3. If **Host Extensions** are detected or discussed (Claude Code frontmatter extension fields or Codex `agents/openai.yaml`), conditionally read the cross-platform portability quick reference and apply consistent guidance.
@@ -48,13 +48,13 @@ Record the baseline metrics (`skillMdTotalLines`, `skillMdBodyLines`, `estimated
 ### Step 4: Controlled Execution and Regression Comparison
 
 1. **Execute Strictly Within Approved Scope**: Apply only user-approved items without expanding scope; use forward slashes `/` in all document references and paths.
-2. **Maintain Progressive Disclosure Hygiene**: When adding or refactoring `references/` files, keep them strictly single-depth linked from `SKILL.md` (no cross-links between `references/` files), document loading triggers in `SKILL.md`, and place a TOC near the top of files exceeding `100` lines.
-3. **Verify Script Changes by Running Them**: If any executable script in `scripts/` is added or modified, run it to verify the main path, error messages on invalid input, and exit codes (including `--help`).
+2. Treat direct links and TOCs as engineering guidance. Link required material from `SKILL.md` with loading conditions so readers find it in one step. Keep useful optional cross-links. For files over 100 lines, add a TOC when it reduces lookup time. Sequential guides may need none.
+3. Apply the shared Safe Verification and Retries rules to added or modified scripts.
 4. **Re-Run Static Check and Compare**: After edits complete, re-run:
    ```bash
    node <skill-craft-dir>/scripts/check_skill.mjs <target-skill-dir> --json
    ```
-   If any new `Blocker` or unexpected `Major` is introduced (such as broken links, nested references, or line-limit breaches), fix it within the approved scope and re-run until clean. Finally, output the objective metric deltas and completed items using the "Regression Comparison Report Template".
+   Address new regressions only within the approved list and shared retry limits. Report deltas, remaining findings and reasons for stopping.
 
 ## 3. Change List Confirmation Template
 
@@ -89,7 +89,7 @@ Please confirm the execution scope (e.g. "apply all" or "only items 1 and 3"); f
 
 ### Completed Items
 - Applied: <numbered list and brief summary of user-approved items applied>
-- Script verification: <commands run and results if scripts changed; otherwise "No script changes">
+- Script verification: <actual results, simulations, skipped checks and reasons, or "No script changes">
 
 ### Static Check Before / After
 | Metric | Before | After | Delta |

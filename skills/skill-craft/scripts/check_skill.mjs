@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check_skill.mjs — Zero-dependency Agent Skills Open Spec static check script
+ * check_skill.mjs — Standalone Agent Skills Open Spec static check script
  *
  * Runtime requirement: Node.js >= 18 ESM, zero external dependencies, cross-platform (Windows / macOS / Linux).
  * Usage:
@@ -11,6 +11,8 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+
+import { isMap, isScalar, LineCounter, parseDocument } from "./vendor/yaml.mjs";
 
 export const SEVERITY_ORDER = {
   Blocker: 0,
@@ -64,7 +66,18 @@ export const DISALLOWED_AUX_FILES = new Set([
   "development.md",
 ]);
 
-const RESERVED_NAME_WORDS = ["anthropic", "claude"];
+const SPEC_RULES = new Set([
+  "skill-md-missing", "frontmatter-invalid", "name-invalid", "name-dir-mismatch",
+  "description-missing", "description-too-long", "compatibility-invalid",
+  "metadata-invalid", "allowed-tools-invalid",
+]);
+
+function ruleSource(rule) {
+  if (SPEC_RULES.has(rule)) return "Open Spec";
+  if (rule === "frontmatter-incomplete") return "Validation incomplete";
+  if (rule === "frontmatter-host-extension" || rule === "non-standard-entry") return "Compatibility";
+  return "Engineering guidance";
+}
 
 const PLACEHOLDER_PATTERNS = [
   { regex: /\[TODO(?:[:\s\]])/i, label: "[TODO:...]" },
@@ -88,364 +101,78 @@ Exit codes:
   0             Target directory is valid and Blocker count is 0 (Major / Minor / Info may still be present)
   1             At least 1 Blocker was found, or CLI arguments / target path are invalid`;
 
-function stripInlineComment(text) {
-  let inSingle = false;
-  let inDouble = false;
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i];
-    if (ch === "'" && !inDouble) {
-      if (inSingle && text[i + 1] === "'") {
-        i += 1;
-        continue;
-      }
-      inSingle = !inSingle;
-    } else if (ch === '"' && !inSingle) {
-      if (inDouble && ch === '"' && text[i - 1] === "\\") {
-        continue;
-      }
-      inDouble = !inDouble;
-    } else if (ch === "#" && !inSingle && !inDouble) {
-      if (i === 0 || /\s/.test(text[i - 1])) {
-        return text.slice(0, i).trimEnd();
-      }
-    }
-  }
-  return text.trimEnd();
-}
+const YAML_NODE_TYPE = Symbol.for("yaml.node.type");
+const YAML_ALIAS_TYPE = Symbol.for("yaml.alias");
 
-function parseQuotedString(trimmed, lineNo) {
-  const quote = trimmed[0];
-  if (quote === '"') {
-    let result = "";
-    let i = 1;
-    let closed = false;
-    while (i < trimmed.length) {
-      const ch = trimmed[i];
-      if (ch === "\\") {
-        if (i + 1 >= trimmed.length) {
-          return { error: { line: lineNo, message: `Line ${lineNo}: unclosed escape sequence in double-quoted string` } };
-        }
-        const next = trimmed[i + 1];
-        if (next === "n") result += "\n";
-        else if (next === "r") result += "\r";
-        else if (next === "t") result += "\t";
-        else if (next === '"') result += '"';
-        else if (next === "\\") result += "\\";
-        else result += next;
-        i += 2;
-        continue;
-      }
-      if (ch === '"') {
-        closed = true;
-        i += 1;
-        break;
-      }
-      result += ch;
-      i += 1;
-    }
-    if (!closed) {
-      return { error: { line: lineNo, message: `Line ${lineNo}: unclosed double-quoted string` } };
-    }
-    const trailing = trimmed.slice(i).trim();
-    if (trailing && !trailing.startsWith("#")) {
-      return { error: { line: lineNo, message: `Line ${lineNo}: unexpected trailing content after double-quoted string: ${trailing}` } };
-    }
-    return { value: result };
-  }
-
-  if (quote === "'") {
-    let result = "";
-    let i = 1;
-    let closed = false;
-    while (i < trimmed.length) {
-      const ch = trimmed[i];
-      if (ch === "'") {
-        if (trimmed[i + 1] === "'") {
-          result += "'";
-          i += 2;
+function findInvalidYamlChar(lines, closeIdx) {
+  for (let i = 1; i < closeIdx; i += 1) {
+    const line = lines[i];
+    for (let j = 0; j < line.length; j += 1) {
+      const code = line.charCodeAt(j);
+      if (code >= 0xd800 && code <= 0xdbff) {
+        const next = j + 1 < line.length ? line.charCodeAt(j + 1) : 0;
+        if (next >= 0xdc00 && next <= 0xdfff) {
+          j += 1;
           continue;
         }
-        closed = true;
-        i += 1;
-        break;
+        return { line: i + 1, code };
       }
-      result += ch;
-      i += 1;
+      if (
+        code <= 0x08 ||
+        code === 0x0b ||
+        code === 0x0c ||
+        (code >= 0x0e && code <= 0x1f) ||
+        code === 0x7f ||
+        (code >= 0x80 && code <= 0x84) ||
+        (code >= 0x86 && code <= 0x9f) ||
+        (code >= 0xdc00 && code <= 0xdfff) ||
+        code === 0xfffe ||
+        code === 0xffff
+      ) {
+        return { line: i + 1, code };
+      }
     }
-    if (!closed) {
-      return { error: { line: lineNo, message: `Line ${lineNo}: unclosed single-quoted string` } };
-    }
-    const trailing = trimmed.slice(i).trim();
-    if (trailing && !trailing.startsWith("#")) {
-      return { error: { line: lineNo, message: `Line ${lineNo}: unexpected trailing content after single-quoted string: ${trailing}` } };
-    }
-    return { value: result };
   }
-
   return null;
 }
 
-function coercePlainScalar(text) {
-  if (text === "" || text === "null" || text === "~") return null;
-  if (text === "true") return true;
-  if (text === "false") return false;
-  if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(text)) {
-    const num = Number(text);
-    if (Number.isFinite(num)) return num;
+function findUnresolvedAlias(node, doc) {
+  if (!node || typeof node !== "object") return null;
+  if (node[YAML_NODE_TYPE] === YAML_ALIAS_TYPE) {
+    return node.resolve(doc) ? null : node;
   }
-  return text;
+  if (Array.isArray(node.items)) {
+    for (const item of node.items) {
+      const found = findUnresolvedAlias(item, doc);
+      if (found) return found;
+    }
+  }
+  if (node.key) {
+    const found = findUnresolvedAlias(node.key, doc);
+    if (found) return found;
+  }
+  if (node.value) {
+    const found = findUnresolvedAlias(node.value, doc);
+    if (found) return found;
+  }
+  return null;
 }
 
-function parseFlowSequence(trimmed, lineNo) {
-  if (!trimmed.endsWith("]")) {
-    return { error: { line: lineNo, message: `Line ${lineNo}: unclosed flow sequence '['` } };
-  }
-  const inner = trimmed.slice(1, -1).trim();
-  if (!inner) return { value: [] };
-  const items = [];
-  let buf = "";
-  let inSingle = false;
-  let inDouble = false;
-  for (let i = 0; i < inner.length; i += 1) {
-    const ch = inner[i];
-    if (ch === "'" && !inDouble) {
-      inSingle = !inSingle;
-      buf += ch;
-    } else if (ch === '"' && !inSingle && inner[i - 1] !== "\\") {
-      inDouble = !inDouble;
-      buf += ch;
-    } else if (ch === "," && !inSingle && !inDouble) {
-      const parsed = parseInlineScalar(buf.trim(), lineNo);
-      if (parsed.error) return parsed;
-      items.push(parsed.value);
-      buf = "";
-    } else {
-      buf += ch;
+function hasTopLevelToolDelimiter(value) {
+  let depth = 0;
+  for (let i = 0; i < value.length; i += 1) {
+    const ch = value[i];
+    if (ch === "(") {
+      depth += 1;
+    } else if (ch === ")" && depth > 0) {
+      depth -= 1;
+    } else if (depth === 0 && (ch === "," || ch === ";")) {
+      return true;
     }
   }
-  if (inSingle || inDouble) {
-    return { error: { line: lineNo, message: `Line ${lineNo}: unclosed quote inside flow sequence` } };
-  }
-  if (buf.trim() !== "") {
-    const parsed = parseInlineScalar(buf.trim(), lineNo);
-    if (parsed.error) return parsed;
-    items.push(parsed.value);
-  }
-  return { value: items };
+  return false;
 }
 
-function parseFlowMapping(trimmed, lineNo) {
-  if (!trimmed.endsWith("}")) {
-    return { error: { line: lineNo, message: `Line ${lineNo}: unclosed flow mapping '{'` } };
-  }
-  const inner = trimmed.slice(1, -1).trim();
-  if (!inner) return { value: {} };
-  const obj = {};
-  let buf = "";
-  let inSingle = false;
-  let inDouble = false;
-  const entries = [];
-  for (let i = 0; i < inner.length; i += 1) {
-    const ch = inner[i];
-    if (ch === "'" && !inDouble) {
-      inSingle = !inSingle;
-      buf += ch;
-    } else if (ch === '"' && !inSingle && inner[i - 1] !== "\\") {
-      inDouble = !inDouble;
-      buf += ch;
-    } else if (ch === "," && !inSingle && !inDouble) {
-      entries.push(buf.trim());
-      buf = "";
-    } else {
-      buf += ch;
-    }
-  }
-  if (inSingle || inDouble) {
-    return { error: { line: lineNo, message: `Line ${lineNo}: unclosed quote inside flow mapping` } };
-  }
-  if (buf.trim()) entries.push(buf.trim());
-
-  for (const entry of entries) {
-    const colonIdx = entry.indexOf(":");
-    if (colonIdx === -1) {
-      return { error: { line: lineNo, message: `Line ${lineNo}: flow mapping entry is missing ':'` } };
-    }
-    const k = entry.slice(0, colonIdx).trim();
-    const vRaw = entry.slice(colonIdx + 1).trim();
-    if (!k) {
-      return { error: { line: lineNo, message: `Line ${lineNo}: empty key in flow mapping` } };
-    }
-    const parsedVal = parseInlineScalar(vRaw, lineNo);
-    if (parsedVal.error) return parsedVal;
-    obj[k] = parsedVal.value;
-  }
-  return { value: obj };
-}
-
-function parseInlineScalar(raw, lineNo) {
-  const trimmed = raw.trim();
-  if (!trimmed) return { value: null };
-  if (trimmed[0] === '"' || trimmed[0] === "'") {
-    return parseQuotedString(trimmed, lineNo);
-  }
-  const withoutComment = stripInlineComment(trimmed);
-  if (withoutComment.startsWith("[")) {
-    return parseFlowSequence(withoutComment, lineNo);
-  }
-  if (withoutComment.startsWith("{")) {
-    return parseFlowMapping(withoutComment, lineNo);
-  }
-  return { value: coercePlainScalar(withoutComment) };
-}
-
-function parseBlockScalarHeader(trimmed) {
-  const match = trimmed.match(/^([|>])(?:([+-])([1-9])?|([1-9])([+-])?)?(?:[ \t]+#.*)?$/);
-  if (!match) return null;
-  const style = match[1];
-  const chomp = match[2] || match[5] || "clip";
-  const indentDigit = match[3] || match[4];
-  const explicitIndent = indentDigit ? Number(indentDigit) : null;
-  return { style, chomp, explicitIndent };
-}
-
-function readBlockScalar(lines, startIdx, endIdx, parentIndent, header) {
-  let blockIndent = header.explicitIndent !== null ? parentIndent + header.explicitIndent : null;
-  const collected = [];
-  let idx = startIdx;
-
-  while (idx < endIdx) {
-    const line = lines[idx];
-    const lineNo = idx + 1;
-    if (/^[ \t]*$/.test(line)) {
-      collected.push({ blank: true, raw: line, lineNo });
-      idx += 1;
-      continue;
-    }
-
-    const leadingMatch = line.match(/^([ \t]*)/);
-    const leading = leadingMatch ? leadingMatch[1] : "";
-    const spaces = line.match(/^( *)/)[1].length;
-
-    if (spaces <= parentIndent && !leading.startsWith("\t")) {
-      break;
-    }
-    if (leading.includes("\t")) {
-      const firstTab = leading.indexOf("\t");
-      if (blockIndent === null || firstTab < blockIndent) {
-        return { error: { line: lineNo, message: `Line ${lineNo}: illegal tab character in block scalar indentation` } };
-      }
-    }
-
-    if (blockIndent === null) {
-      blockIndent = spaces;
-    } else if (spaces < blockIndent) {
-      return {
-        error: {
-          line: lineNo,
-          message: `Line ${lineNo}: insufficient indentation in block scalar (expected at least ${blockIndent} spaces, got ${spaces})`,
-        },
-      };
-    }
-
-    collected.push({
-      blank: false,
-      indent: spaces,
-      text: line.slice(blockIndent),
-      lineNo,
-    });
-    idx += 1;
-  }
-
-  let trailingBlankCount = 0;
-  while (collected.length > 0 && collected[collected.length - 1].blank) {
-    collected.pop();
-    trailingBlankCount += 1;
-  }
-
-  let content = "";
-  if (collected.length > 0) {
-    if (header.style === "|") {
-      content = collected
-        .map((entry) => {
-          if (entry.blank) {
-            return blockIndent !== null && entry.raw.length > blockIndent
-              ? entry.raw.slice(blockIndent)
-              : "";
-          }
-          return entry.text;
-        })
-        .join("\n");
-    } else {
-      // YAML folded scalar (>)
-      const parts = [];
-      for (let i = 0; i < collected.length; i += 1) {
-        const cur = collected[i];
-        if (cur.blank) {
-          parts.push({ type: "blank" });
-        } else {
-          parts.push({
-            type: cur.indent > blockIndent ? "more" : "normal",
-            text: cur.text,
-          });
-        }
-      }
-
-      let out = "";
-      let i = 0;
-      while (i < parts.length) {
-        const cur = parts[i];
-        if (cur.type === "blank") {
-          let blankRun = 0;
-          while (i < parts.length && parts[i].type === "blank") {
-            blankRun += 1;
-            i += 1;
-          }
-          if (out.length === 0) {
-            out += "\n".repeat(blankRun);
-          } else {
-            const next = parts[i];
-            if (next && next.type === "more") {
-              out += "\n".repeat(blankRun + 1);
-            } else {
-              out += "\n".repeat(blankRun);
-            }
-          }
-          continue;
-        }
-
-        if (out.length > 0 && !out.endsWith("\n")) {
-          const prev = parts[i - 1];
-          if (prev && prev.type === "normal" && cur.type === "normal") {
-            out += " ";
-          } else {
-            out += "\n";
-          }
-        }
-        out += cur.text;
-        i += 1;
-      }
-      content = out;
-    }
-
-    if (header.chomp === "-") {
-      // strip trailing newlines
-    } else if (header.chomp === "+") {
-      content += "\n" + "\n".repeat(trailingBlankCount);
-    } else {
-      content += "\n";
-    }
-  } else if (header.chomp === "+" && trailingBlankCount > 0) {
-    content = "\n".repeat(trailingBlankCount);
-  }
-
-  return { value: content, nextIdx: idx };
-}
-
-/**
- * Zero-dependency YAML frontmatter parser.
- * Supports: single/double-quoted scalars, | / |- / > / >- multiline blocks,
- * 1-level nested mappings (e.g. metadata), simple sequences, and LF/CRLF line endings.
- */
 export function parseFrontmatter(rawContent) {
   const normalized = rawContent.charCodeAt(0) === 0xfeff ? rawContent.slice(1) : rawContent;
   const lines = normalized.split(/\r?\n/);
@@ -474,264 +201,49 @@ export function parseFrontmatter(rawContent) {
     };
   }
 
-  const data = {};
-  const keyLines = {};
-  let hasAnyKey = false;
-  let idx = 1;
-
-  while (idx < closeIdx) {
-    const line = lines[idx];
-    const lineNo = idx + 1;
-
-    if (/^[ \t]*$/.test(line) || /^[ \t]*#/.test(line)) {
-      idx += 1;
-      continue;
-    }
-
-    if (/^\t/.test(line)) {
-      return {
-        ok: false,
-        error: { line: lineNo, message: `Line ${lineNo}: tab indentation is not allowed in frontmatter` },
-        lines,
-      };
-    }
-
-    if (/^ +/.test(line)) {
-      return {
-        ok: false,
-        error: { line: lineNo, message: `Line ${lineNo}: unexpected indentation (missing parent key)` },
-        lines,
-      };
-    }
-
-    if (/^-(\s|$)/.test(line)) {
-      return {
-        ok: false,
-        error: { line: lineNo, message: `Line ${lineNo}: top-level frontmatter must be a key-value mapping, not a sequence` },
-        lines,
-      };
-    }
-
-    const keyMatch = line.match(/^([A-Za-z0-9_.-]+)[ \t]*:(.*)$/);
-    if (!keyMatch) {
-      return {
-        ok: false,
-        error: { line: lineNo, message: `Line ${lineNo}: YAML syntax error; could not parse as a 'key: value' mapping entry` },
-        lines,
-      };
-    }
-
-    const key = keyMatch[1];
-    const rawRest = keyMatch[2];
-
-    if (Object.prototype.hasOwnProperty.call(data, key)) {
-      return {
-        ok: false,
-        error: { line: lineNo, message: `Line ${lineNo}: duplicate frontmatter key '${key}'` },
-        lines,
-      };
-    }
-
-    hasAnyKey = true;
-    keyLines[key] = lineNo;
-    const trimmedRest = rawRest.trim();
-
-    // Case 1: Block scalar (|, |-, |+, >, >-, >+)
-    const blockHeader = parseBlockScalarHeader(trimmedRest);
-    if (blockHeader) {
-      const blockRes = readBlockScalar(lines, idx + 1, closeIdx, 0, blockHeader);
-      if (blockRes.error) {
-        return { ok: false, error: blockRes.error, lines };
-      }
-      data[key] = blockRes.value;
-      idx = blockRes.nextIdx;
-      continue;
-    }
-
-    // Case 2: Empty rest (nested mapping, sequence, or null)
-    if (!trimmedRest || trimmedRest.startsWith("#")) {
-      let lookAhead = idx + 1;
-      while (lookAhead < closeIdx && (/^[ \t]*$/.test(lines[lookAhead]) || /^[ \t]*#/.test(lines[lookAhead]))) {
-        lookAhead += 1;
-      }
-
-      if (lookAhead >= closeIdx) {
-        data[key] = null;
-        idx = lookAhead;
-        continue;
-      }
-
-      const nextLine = lines[lookAhead];
-      const nextLineNo = lookAhead + 1;
-      if (/^\t/.test(nextLine)) {
-        return {
-          ok: false,
-          error: { line: nextLineNo, message: `Line ${nextLineNo}: illegal tab character in indentation` },
-          lines,
-        };
-      }
-
-      const childIndent = nextLine.match(/^( *)/)[1].length;
-      if (childIndent === 0) {
-        data[key] = null;
-        idx = lookAhead;
-        continue;
-      }
-
-      const trimmedChild = nextLine.slice(childIndent);
-      if (/^-(\s|$)/.test(trimmedChild)) {
-        // Parse sequence
-        const list = [];
-        let cur = lookAhead;
-        while (cur < closeIdx) {
-          const l = lines[cur];
-          const curLineNo = cur + 1;
-          if (/^[ \t]*$/.test(l) || /^[ \t]*#/.test(l)) {
-            cur += 1;
-            continue;
-          }
-          if (/^\t/.test(l)) {
-            return { ok: false, error: { line: curLineNo, message: `Line ${curLineNo}: illegal tab character in indentation` }, lines };
-          }
-          const ind = l.match(/^( *)/)[1].length;
-          if (ind === 0) break;
-          if (ind !== childIndent) {
-            return {
-              ok: false,
-              error: { line: curLineNo, message: `Line ${curLineNo}: inconsistent sequence item indentation (expected ${childIndent}, got ${ind})` },
-              lines,
-            };
-          }
-          const itemMatch = l.slice(ind).match(/^-(?:[ \t]+(.*))?$/);
-          if (!itemMatch) {
-            return {
-              ok: false,
-              error: { line: curLineNo, message: `Line ${curLineNo}: sequence syntax error; missing '-' prefix` },
-              lines,
-            };
-          }
-          const parsedItem = parseInlineScalar(itemMatch[1] ?? "", curLineNo);
-          if (parsedItem.error) return { ok: false, error: parsedItem.error, lines };
-          list.push(parsedItem.value);
-          cur += 1;
-        }
-        data[key] = list;
-        idx = cur;
-        continue;
-      }
-
-      // Parse 1-level nested mapping (e.g. metadata:)
-      const nested = {};
-      let cur = lookAhead;
-      while (cur < closeIdx) {
-        const l = lines[cur];
-        const curLineNo = cur + 1;
-        if (/^[ \t]*$/.test(l) || /^[ \t]*#/.test(l)) {
-          cur += 1;
-          continue;
-        }
-        if (/^\t/.test(l)) {
-          return { ok: false, error: { line: curLineNo, message: `Line ${curLineNo}: illegal tab character in indentation` }, lines };
-        }
-        const ind = l.match(/^( *)/)[1].length;
-        if (ind === 0) break;
-        if (ind !== childIndent) {
-          return {
-            ok: false,
-            error: {
-              line: curLineNo,
-              message: `Line ${curLineNo}: invalid nested mapping indentation (expected ${childIndent} spaces, got ${ind})`,
-            },
-            lines,
-          };
-        }
-
-        const subMatch = l.slice(ind).match(/^([A-Za-z0-9_.-]+)[ \t]*:(.*)$/);
-        if (!subMatch) {
-          return {
-            ok: false,
-            error: { line: curLineNo, message: `Line ${curLineNo}: nested mapping syntax error; could not parse as 'key: value'` },
-            lines,
-          };
-        }
-
-        const subKey = subMatch[1];
-        const subRest = subMatch[2].trim();
-        const subBlockHeader = parseBlockScalarHeader(subRest);
-        if (subBlockHeader) {
-          const subBlock = readBlockScalar(lines, cur + 1, closeIdx, childIndent, subBlockHeader);
-          if (subBlock.error) return { ok: false, error: subBlock.error, lines };
-          nested[subKey] = subBlock.value;
-          cur = subBlock.nextIdx;
-        } else {
-          const parsedSub = parseInlineScalar(subRest, curLineNo);
-          if (parsedSub.error) return { ok: false, error: parsedSub.error, lines };
-          nested[subKey] = parsedSub.value;
-          cur += 1;
-        }
-      }
-      data[key] = nested;
-      idx = cur;
-      continue;
-    }
-
-    // Case 3: Inline scalar (with optional plain multiline continuation)
-    const inlineRes = parseInlineScalar(trimmedRest, lineNo);
-    if (inlineRes.error) {
-      return { ok: false, error: inlineRes.error, lines };
-    }
-
-    let val = inlineRes.value;
-    let nextIdx = idx + 1;
-
-    // Support folded plain multiline scalar continuation when value was unquoted
-    const isPlainString =
-      typeof val === "string" &&
-      trimmedRest[0] !== '"' &&
-      trimmedRest[0] !== "'" &&
-      !trimmedRest.startsWith("[") &&
-      !trimmedRest.startsWith("{");
-
-    if (isPlainString) {
-      const extraParts = [val];
-      while (nextIdx < closeIdx) {
-        const contLine = lines[nextIdx];
-        if (/^[ \t]*$/.test(contLine)) {
-          break;
-        }
-        if (/^\t/.test(contLine)) {
-          return {
-            ok: false,
-            error: { line: nextIdx + 1, message: `Line ${nextIdx + 1}: illegal tab character in indentation` },
-            lines,
-          };
-        }
-        const contIndent = contLine.match(/^( *)/)[1].length;
-        if (contIndent === 0) break;
-        const contText = stripInlineComment(contLine.trim());
-        if (/^[A-Za-z0-9_.-]+[ \t]*:(\s|$)/.test(contText) || /^-(\s|$)/.test(contText)) {
-          return {
-            ok: false,
-            error: { line: nextIdx + 1, message: `Line ${nextIdx + 1}: unexpected indented mapping or sequence item` },
-            lines,
-          };
-        }
-        extraParts.push(contText);
-        nextIdx += 1;
-      }
-      val = extraParts.join(" ");
-    }
-
-    data[key] = val;
-    idx = nextIdx;
+  // Parse only the header. Offsets start immediately after the opening delimiter.
+  const counter = new LineCounter();
+  const lineAt = offset => Math.min(closeIdx, counter.linePos(offset).line + 1);
+  const fail = (line, message, incomplete = false) => ({
+    ok: false, error: { line, message, incomplete }, lines,
+  });
+  const invalidChar = findInvalidYamlChar(lines, closeIdx);
+  if (invalidChar) {
+    const hex = invalidChar.code.toString(16).toUpperCase().padStart(4, "0");
+    return fail(invalidChar.line, `Disallowed raw YAML character U+${hex} in frontmatter (YAML 1.2.2 §5.1)`);
   }
-
-  if (!hasAnyKey) {
-    return {
-      ok: false,
-      error: { line: 1, message: "YAML frontmatter is empty; it must contain a key-value mapping (at least 'name' and 'description')" },
-      lines,
-    };
+  let data, keyLines, typedData;
+  try {
+    const doc = parseDocument(lines.slice(1, closeIdx).join("\n") + "\n", {
+      lineCounter: counter, prettyErrors: false, version: "1.2",
+    });
+    const error = doc.errors[0];
+    if (error) return fail(lineAt(error.pos[0]), error.message);
+    const warning = doc.warnings[0];
+    if (warning) {
+      return fail(lineAt(warning.pos[0]), `YAML validation incomplete. Use core YAML types and retry. ${warning.message}`, true);
+    }
+    const unresolvedAlias = findUnresolvedAlias(doc.contents, doc);
+    if (unresolvedAlias) {
+      const line = lineAt(unresolvedAlias.range?.[0] ?? 0);
+      return fail(line, `Unresolved YAML alias '*${unresolvedAlias.source}' (the anchor must be defined before the alias)`);
+    }
+    if (!isMap(doc.contents) || !doc.contents.items.length) {
+      return fail(1, "Frontmatter must be a non-empty YAML mapping");
+    }
+    keyLines = Object.create(null);
+    for (const { key } of doc.contents.items) {
+      const line = lineAt(key?.range?.[0] ?? 0);
+      if (!isScalar(key) || typeof key.value !== "string") {
+        return fail(line, "Frontmatter field names must be strings");
+      }
+      keyLines[key.value] = line;
+    }
+    // Preserve numeric vs quoted string keys for field checks, including mixed maps.
+    typedData = doc.toJS({ mapAsMap: true });
+    data = doc.toJS();
+  } catch (err) {
+    return fail(1, `YAML validation incomplete. Simplify aliases or nesting and retry. ${err.message}`, true);
   }
 
   const bodyLines = lines.slice(closeIdx + 1);
@@ -743,6 +255,7 @@ export function parseFrontmatter(rawContent) {
   return {
     ok: true,
     data,
+    typedData,
     keyLines,
     closeLine: closeIdx + 1,
     bodyStartLine: closeIdx + 2,
@@ -1100,7 +613,7 @@ function scanMarkdownLinksAndPaths({
         );
       }
 
-      // Check one-level-deep constraint for files inside references/
+      // Check cross-links for files inside references/
       if (isInReferencesDir && resolvedInfo.insideSkill) {
         const targetRel = resolvedInfo.relFromSkill.replace(/\/+$/, "");
         if (targetRel.startsWith("references/") && targetRel !== currentFileRel) {
@@ -1110,7 +623,7 @@ function scanMarkdownLinksAndPaths({
               severity: "Major",
               file: currentFileRel,
               line: lineNo,
-              message: `Single-depth reference violation: '${currentFileRel}' references another reference file '${targetRel}' (must be linked directly from SKILL.md)`,
+              message: `Following '${targetRel}' costs an extra read. Link required material from SKILL.md. Keep optional cross-links when both files are easy to find`,
             },
             `nested-reference:${lineNo}:${targetRel}`
           );
@@ -1192,7 +705,7 @@ export function checkSkill(skillDirInput) {
         severity: "Major",
         file: entryName,
         line: null,
-        message: `Disallowed auxiliary documentation at root: ${entryName} (Open Spec recommends keeping only agent-consumed files)`,
+        message: `Root documentation ${entryName} may duplicate instructions. Keep it only if it serves a distinct audience`,
       });
       continue;
     }
@@ -1240,7 +753,7 @@ export function checkSkill(skillDirInput) {
     const fm = parseFrontmatter(rawSkillMd);
     if (!fm.ok) {
       findings.push({
-        rule: "frontmatter-invalid",
+        rule: fm.error.incomplete ? "frontmatter-incomplete" : "frontmatter-invalid",
         severity: "Blocker",
         file: "SKILL.md",
         line: fm.error.line,
@@ -1259,7 +772,7 @@ export function checkSkill(skillDirInput) {
           severity: "Major",
           file: "SKILL.md",
           line: fm.bodyStartLine,
-          message: `SKILL.md body has ${metrics.skillMdBodyLines} lines (>= 500-line limit); split details into references/ via progressive disclosure`,
+          message: `SKILL.md body has ${metrics.skillMdBodyLines} lines (>= 500-line guideline); split details into references/ via progressive disclosure`,
         });
       } else if (metrics.skillMdBodyLines >= 301) {
         findings.push({
@@ -1277,11 +790,11 @@ export function checkSkill(skillDirInput) {
           severity: "Major",
           file: "SKILL.md",
           line: fm.bodyStartLine,
-          message: `SKILL.md body is estimated at ~${metrics.estimatedBodyTokens} tokens (>= 5,000-token limit); trim or split into references/`,
+          message: `SKILL.md body is estimated at ~${metrics.estimatedBodyTokens} tokens (>= 5,000-token guideline); trim or split into references/`,
         });
       }
 
-      const { data, keyLines } = fm;
+      const { data, typedData, keyLines } = fm;
 
       // 1. Validate frontmatter keys (Open Spec vs Host Extension vs Unknown)
       for (const key of Object.keys(data)) {
@@ -1339,18 +852,6 @@ export function checkSkill(skillDirInput) {
             message: `name '${nameStr}' does not match parent directory name '${dirBasename}'`,
           });
         }
-
-        const lowerName = nfkcName.toLowerCase();
-        const hitWord = RESERVED_NAME_WORDS.find((w) => lowerName.includes(w));
-        if (hitWord) {
-          findings.push({
-            rule: "name-reserved-word",
-            severity: "Major",
-            file: "SKILL.md",
-            line: keyLines.name,
-            message: `name '${nameStr}' contains reserved word '${hitWord}'`,
-          });
-        }
       }
 
       // 3. Validate description
@@ -1377,15 +878,6 @@ export function checkSkill(skillDirInput) {
             message: `description length is ${desc.length} characters, exceeding the 1,024-character limit`,
           });
         }
-        if (desc.includes("<") || desc.includes(">")) {
-          findings.push({
-            rule: "description-angle-brackets",
-            severity: "Major",
-            file: "SKILL.md",
-            line: keyLines.description,
-            message: "description must not contain angle brackets '<' or '>'",
-          });
-        }
       }
 
       // 4. Validate optional compatibility
@@ -1403,6 +895,68 @@ export function checkSkill(skillDirInput) {
                 : compat.trim().length === 0
                   ? "compatibility must not be an empty string"
                   : `compatibility length is ${compat.length} characters, exceeding the 500-character limit`,
+          });
+        }
+      }
+
+      // 4b. Validate optional metadata (Open Spec: string-to-string mapping)
+      if (typedData.has("metadata")) {
+        const meta = typedData.get("metadata");
+        if (!(meta instanceof Map)) {
+          findings.push({
+            rule: "metadata-invalid",
+            severity: "Major",
+            file: "SKILL.md",
+            line: keyLines.metadata,
+            message: 'metadata must be a YAML mapping of string keys to string values (e.g. metadata: { version: "1" })',
+          });
+        } else {
+          const badKeys = [];
+          const badValues = [];
+          for (const [k, v] of meta.entries()) {
+            if (typeof k !== "string") {
+              badKeys.push(String(k));
+            }
+            if (typeof v !== "string") {
+              const valDesc = v === null ? "null" : Array.isArray(v) ? "array" : v instanceof Map ? "mapping" : typeof v;
+              badValues.push(`${String(k)} (${valDesc})`);
+            }
+          }
+          if (badKeys.length > 0 || badValues.length > 0) {
+            const parts = [];
+            if (badKeys.length > 0) parts.push(`non-string keys: ${badKeys.join(", ")}`);
+            if (badValues.length > 0) parts.push(`non-string values for ${badValues.join(", ")}`);
+            findings.push({
+              rule: "metadata-invalid",
+              severity: "Major",
+              file: "SKILL.md",
+              line: keyLines.metadata,
+              message: `metadata must map string keys to string values (${parts.join("; ")}); quote non-string scalars such as "1"`,
+            });
+          }
+        }
+      }
+
+      // 4c. Validate optional allowed-tools (Open Spec: space-delimited string)
+      if (typedData.has("allowed-tools")) {
+        const allowed = typedData.get("allowed-tools");
+        let allowedErr = null;
+        if (typeof allowed !== "string") {
+          allowedErr = "allowed-tools must be a space-delimited string (e.g. allowed-tools: Read Write), not a YAML list or other type";
+        } else if (allowed.trim().length === 0) {
+          allowedErr = "allowed-tools must not be an empty string; provide space-delimited tool names or omit the field";
+        } else if (/[^\S ]/.test(allowed)) {
+          allowedErr = "allowed-tools must be a single-line space-delimited string (e.g. allowed-tools: Read Write), without newlines or tabs";
+        } else if (hasTopLevelToolDelimiter(allowed)) {
+          allowedErr = "allowed-tools must be space-delimited (e.g. allowed-tools: Read Write), not comma- or semicolon-delimited";
+        }
+        if (allowedErr) {
+          findings.push({
+            rule: "allowed-tools-invalid",
+            severity: "Major",
+            file: "SKILL.md",
+            line: keyLines["allowed-tools"],
+            message: allowedErr,
           });
         }
       }
@@ -1434,7 +988,7 @@ export function checkSkill(skillDirInput) {
             severity: "Major",
             file: refRel,
             line: null,
-            message: `Orphan reference file: '${refRel}' is not directly referenced by SKILL.md`,
+            message: `Readers may miss '${refRel}'. Link it from SKILL.md unless a conditional route already leads there`,
           });
         }
 
@@ -1475,7 +1029,7 @@ export function checkSkill(skillDirInput) {
               severity: "Minor",
               file: refRel,
               line: 1,
-              message: `Long reference file '${refRel}' has ${refLines.length} lines (> 100 lines) with no Table of Contents detected in the first 40 lines`,
+              message: `Long reference file '${refRel}' has ${refLines.length} lines (> 100 lines) with no Table of Contents detected in the first 40 lines. Add one for quick lookup unless readers need the whole file in order`,
             });
           }
         }
@@ -1507,6 +1061,7 @@ export function checkSkill(skillDirInput) {
 
   const counts = { Blocker: 0, Major: 0, Minor: 0, Info: 0 };
   for (const f of findings) {
+    f.source = ruleSource(f.rule);
     if (Object.prototype.hasOwnProperty.call(counts, f.severity)) {
       counts[f.severity] += 1;
     }
@@ -1544,7 +1099,7 @@ function formatHumanReport(report) {
     lines.push("Findings:");
     for (const f of report.findings) {
       const loc = f.line !== null ? `${f.file}:${f.line}` : f.file;
-      lines.push(`  [${f.severity}] (${f.rule}) ${loc} — ${f.message}`);
+      lines.push(`  [${f.severity}] (${f.rule}) [${f.source}] ${loc} — ${f.message}`);
     }
   }
   return lines.join("\n");
@@ -1628,7 +1183,14 @@ export function runCli(argv) {
   return report.passed ? 0 : 1;
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+  }
+})();
 if (isMain) {
   try {
     const code = runCli(process.argv.slice(2));
