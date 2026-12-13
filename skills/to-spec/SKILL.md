@@ -1,20 +1,20 @@
 ---
 name: to-spec
-description: Synthesize a converged discussion or self-contained source document(s) into a local task specification (spec.md) after pre-flight redundancy/prior-rejection checks, decision-gap validation, and a single verification-boundary confirmation. Supports an explicit auto mode (auto or --auto argument) to skip routine pre-write confirmation while preserving all hard-stop gates and overwrite protection. Use ONLY when the user explicitly invokes to-spec by name (e.g. /to-spec, $to-spec, /to-spec auto, or $to-spec --auto); never auto-invoke mid-discussion or from natural language alone.
+description: Synthesize a converged discussion or self-contained source document(s) into a local independent-handoff spec.md with pre-flight checks, decision-gap validation, and an optional explicit auto mode. Use ONLY when the user explicitly invokes /to-spec or $to-spec; never auto-invoke from natural language.
 disable-model-invocation: true
 ---
 
 # To-Spec — Local-First Spec Synthesizer
 
-Synthesize already-settled decisions and codebase understanding into a clean local `spec.md`. Self-contained and local-only: do not interview the user, do not modify persistent documentation, do not call or couple to any external tracker, and do not depend on external configuration layers.
+Synthesize already-settled decisions and codebase understanding into a clean local `spec.md` that supports **Independent Handoff**: a fresh session should be able to break down tickets, implement, verify, and discuss adjacent modules using only `spec.md` and the accessible repository materials it declares, without rereading the original conversation. Self-contained and local-only: do not interview the user, do not design or invent missing contracts, do not modify persistent documentation, do not call or couple to any external tracker, and do not depend on external configuration layers.
 
-## Execution Modes
+## Invocation & Execution Modes
 
-- **Default (interactive) mode**: active whenever neither `auto` nor `--auto` is passed. All steps and pre-write confirmations run unchanged.
-- **Auto mode**: active **only** when the invocation arguments contain the standalone token `auto` or `--auto` (case-insensitive, in any position — e.g. `/to-spec auto path/to/notes.md` or `$to-spec path/to/notes.md --auto`; never match substrings inside file paths or filenames).
-  - **Never activate implicitly** from natural language in the conversation context.
-  - **What auto mode skips**: only the routine pre-write confirmation of the **Verification Boundary** and destination path in Step 4.
-  - **Hard-stop gates that remain strictly enforced in auto mode**: Step 2 **Redundancy Check** and **Prior-Rejection Check**, Step 3 **Decision Gap Check**, and the Step 4 **Overwrite Guard** when the target `spec.md` already exists.
+- **Source inputs (positional arguments)**: optional path(s) to one or more self-contained source documents. Omit to synthesize from the current conversation; when provided, read all source documents in full.
+- **Destination (`--output <path>`)**: optional flag specifying the single target file to write (for example, `$to-spec auto notes.md research.md --output .specs/login/spec.md` reads both `notes.md` and `research.md` and writes only `.specs/login/spec.md`).
+- **Default mode**: active unless an explicit standalone `auto` or `--auto` argument is passed. Runs all six steps including the single pre-write confirmation in Step 4.
+- **Auto mode**: active **only** when the invocation arguments contain the standalone token `auto` or `--auto` (case-insensitive, in any position — e.g. `/to-spec auto notes.md` or `$to-spec notes.md --AUTO`). Never match substrings inside paths or filenames (e.g. `auto/notes.md`), and never activate implicitly from conversation context.
+- **Scope of difference**: Auto mode skips **only** the routine pre-write confirmation in Step 4. All hard-stop gates (Step 2 pre-flight checks, Step 3 decision-gap check, source protection, overwrite guard, and pre-write target re-check) and the Step 6 read-only persistent-doc reminder apply identically in both modes. Mode-specific behavior is detailed only in Step 4 (path resolution & confirmation) and Step 6 (post-write report).
 
 ## Workflow
 
@@ -23,8 +23,8 @@ Execute these steps in strict order without introducing multi-round interviews.
 ### 1. Context & Repository Discovery
 
 - **Input modes**:
-  - *In-session*: use the current conversation context (for example, immediately after `grill-x` or a design discussion).
-  - *Cross-session*: read all user-provided self-contained source documents (interview notes, research notes, design memos) in full.
+  - *In-session* (no positional arguments): use the current conversation context (for example, immediately after `grill-x` or a design discussion).
+  - *Cross-session* (one or more positional arguments): read every provided self-contained source document (interview notes, research notes, design memos) in full.
 - **Repository discovery**:
   - Read `AGENTS.md` (if present) for repository conventions, spec destination rules, and any explicit frontmatter schema.
   - Discover and read relevant persistent docs if present: `GLOSSARY-MAP.md`, `GLOSSARY.md` (including domain glossaries such as `docs/domains/<ctx>/GLOSSARY.md` or legacy `docs/domains/<ctx>.md`), and applicable `ADR` directories (`docs/adr/`, `docs/domains/<ctx>/adr/`, `<pkg>/docs/adr/`, etc.).
@@ -38,48 +38,65 @@ Run both checks **before** validating decision gaps or proposing a verification 
 1. **Redundancy Check**: Search the codebase by **domain concepts** (using glossary terms when available rather than literal request wording) to see whether the requested behavior is already implemented.
 2. **Prior-Rejection Check**: Search relevant ADRs and any repository exclusion records (such as `.out-of-scope/`) to see whether this proposal or approach was previously rejected.
 
-**If either check hits, finish both checks and then pause (hard-stop gate in both default and auto modes).** Present all findings with concrete evidence — code locations and a brief summary for existing implementations, or the ADR/exclusion path and rationale for prior rejections — and ask the user whether to **abort** or **explicitly override and continue** (for example, to extend/replace existing behavior or revisit a rejected proposal because its premises changed). Do not continue until the user answers. If overridden, reflect the override context in the resulting spec.
+**If either check hits, finish both checks and pause (hard-stop gate).** Present all findings with concrete evidence — code locations and a brief summary for existing implementations, or the ADR/exclusion path and rationale for prior rejections — and ask the user whether to **abort** or **explicitly override and continue** (for example, to extend/replace existing behavior or revisit a rejected proposal because its premises changed). Do not continue until the user answers. If overridden, reflect the override context in the resulting spec.
 
-### 3. Decision Gap Check
+### 3. Decision Reconciliation & Decision Gap Check
 
-Applies identically to both in-session and cross-session modes.
+Run after Step 2 Pre-flight Checks in both in-session and cross-session modes:
 
-Check whether any critical decision needed to produce a complete, unambiguous spec is still unsettled (scope boundaries, external behavior, or architectural/interface contracts). Do not treat minor implementation details that can be settled during implementation, the **Verification Boundary**, or an unspecified destination path as decision gaps — the latter two are handled in Step 4.
-
-**If any Decision Gap exists, stop immediately (hard-stop gate in both default and auto modes).** List every gap clearly (what is undecided and why it blocks the spec) and end your turn. Do not start an interview, offer design questionnaires, or invent answers; ask the user to resolve the gaps first (for example, via `grill-x` or by updating the source documents) and re-invoke `to-spec`.
+1. **Internal Decision Reconciliation** (do not output a per-question ledger):
+   - Reconcile every decision affecting delivery or downstream judgment from its final effective semantics — check basis, certainty level, key rationale, applicable scope, exceptions, and whether later decisions **replace** or **qualify** earlier ones so obsolete recommendations never override explicit authorization.
+   - Distinguish **user-confirmed constraints**, **existing repo conventions/ADRs**, **already-formed delegated designs**, **tentative choices/names**, **suggestions**, and **open/undecided items**. State provenance and scope only where omission could mislead — never stamp every sentence with a tag.
+   - **Synthesize, never design**: even when design authority was delegated, synthesize only **already-formed** designs. Never invent parameters, defaults, permissions, or contracts; preserve actual certainty levels (never claim item-by-item user approval) and keep tentative items tentative.
+2. **Decision Gap Check (hard-stop gate)**:
+   - Stop **only** when unsettled decisions prevent an unambiguous spec for the requested deliverable (scope boundaries, external behavior, or required architectural/interface contracts). Delegation without a formed design is still a **Decision Gap** when those missing contracts block delivery.
+   - **Not Decision Gaps**:
+     - Open questions when the task is scoped to **handing off open questions** (preserve them as undecided);
+     - Tentative names or choices when leaving them tentative still permits unambiguous delivery (preserve their tentative tone; if delivery requires a firm value, treat as a Decision Gap);
+     - Ordinary implementation details, missing background rationale (never fabricate and never block solely for missing background), Verification Boundary, or an unspecified destination path (handled in Step 4).
+   - **On any Decision Gap**: stop immediately, list every gap and why it blocks the spec, and end your turn. Do not interview, offer questionnaires, or fill in answers; ask the user to resolve the gaps first (e.g. via `grill-x` or updating source documents) and re-invoke `to-spec`.
 
 ### 4. Single Confirmation Gate (Auto-Resolved in Auto Mode)
 
-Derive the **Verification Boundary** and resolve the **Destination Path**, then enforce the **Overwrite Guard**:
+Derive the **Verification Boundary** and resolve the **Destination Path**, then enforce **Source Protection** and the **Overwrite Guard**:
 
 1. **Verification Boundary**:
    - *Executable code changes*: derive the testing seams. Prefer existing seams over new ones, choose the highest seam possible, and use the fewest seams needed (ideal: 1). Focus on verifying external behavior rather than implementation details.
    - *Non-code changes* (pure Markdown skills, specification/policy docs, configuration changes): do not invent artificial unit-test seams. Derive the verification method, core evaluation/walkthrough scenarios, static checks (if applicable), and acceptance boundaries.
+   - *Auto-mode provenance*: in auto mode, derive the verification entry points or evaluation scenarios strictly from settled requirements and applicable repository precedents. Never turn a verification choice into a new product requirement or present it as user-confirmed.
 2. **Destination Path** — resolve in strict priority order:
-   1. Explicit path passed in the `to-spec` invocation arguments.
+   1. Explicit `--output <path>` passed in the `to-spec` invocation arguments.
    2. Path convention specified in the target repository's `AGENTS.md` (if the convention uses placeholders, instantiate them with the topic/feature slug).
    3. Neither specifies a path:
       - *Default mode*: propose a concrete destination path so the user confirms both Verification Boundary and destination together.
       - *Auto mode*: instantiate a concrete path automatically — match the repository's existing `specs/` naming style if one exists, otherwise default to `specs/<feature-slug>/spec.md`. Never write to `.scratch/`.
-3. **Overwrite Guard (hard-stop gate in both default and auto modes)**: if the resolved destination `spec.md` already exists, always pause and ask for explicit confirmation before overwriting. Never overwrite silently.
+3. **Source Protection & Overwrite Guard (hard-stop gates)**:
+   - *Source Protection*: resolve and compare the destination path (whether explicit or derived) against every provided source document path. If the destination points to the same file as any source document, **refuse to write** — even if the user approved overwriting — and ask for a different destination. If the destination path changes later, re-check both Source Protection and Overwrite Guard on the new path.
+   - *Overwrite Guard*: if the resolved destination already exists, pause and ask for explicit confirmation before overwriting. Never overwrite silently. Overwrite authorization applies **only to the confirmed path and the file contents present at confirmation time**.
 
 **Gate behavior**:
 
-- *Default mode*: combine the Verification Boundary, Destination Path, and any Overwrite Guard warning into **one single message** and wait for the user's approval before writing.
-- *Auto mode*: if the destination `spec.md` does not already exist, skip the routine confirmation message and proceed directly to Step 5. If the destination file already exists, the Overwrite Guard still pauses and waits for user confirmation.
+- *Default mode*: combine the Verification Boundary, Destination Path, and any Overwrite Guard warning into **one single confirmation message** and wait for approval before writing.
+- *Auto mode*: once Source Protection passes, skip the routine confirmation and proceed to Step 5 if the destination does not exist; if it exists, pause for explicit overwrite approval.
 
-### 5. Synthesize & Write Local `spec.md`
+### 5. Draft, Review & Write Local `spec.md`
 
-After the user confirms (or directly in auto mode once all hard-stop gates and the Overwrite Guard pass), write `spec.md` to the resolved path (creating parent directories if needed).
+After the user confirms (or directly in auto mode once all hard-stop gates and the Overwrite Guard pass), prepare the complete draft in memory. Do not create or overwrite the target until the review below passes.
 
 - **Language**: write `spec.md` in the language of the current conversation; if synthesizing cross-session without a clear conversation language, match the source documents or target repository's existing documentation language.
 - **Grounding**: use the repository's domain glossary vocabulary consistently throughout, and respect all applicable ADRs.
-- **Format**: write clean GitHub Flavored Markdown starting with `# <Title>` followed by section headings, ready to publish verbatim as an issue body if desired.
-  - Default to **no YAML frontmatter**, and never simulate labels, status tags, or multi-person comment threads in the body.
-  - Include YAML frontmatter **only** when the target repository's `AGENTS.md` or the current `to-spec` invocation arguments explicitly define a frontmatter schema; follow that schema verbatim.
+- **Format**: write clean GitHub Flavored Markdown ready to publish verbatim as an issue body if desired, and never simulate labels, status tags, or multi-person comment threads in the body.
+  - Default to **no YAML frontmatter**: the first line of the file is the Markdown H1 heading (`# <Title>`), followed by section headings.
+  - Include YAML frontmatter **only** when the target repository's `AGENTS.md` or the current `to-spec` invocation arguments explicitly define a YAML frontmatter schema; place it before the body following that schema verbatim, and still begin the Markdown body with `# <Title>`.
 - **Paths & code in `Implementation Decisions`**: omit volatile internal file paths and implementation code snippets by default, as they go stale quickly under refactoring. Exactly two exceptions are allowed:
   1. *Prototype snippets*: if a prototype produced a decision-dense snippet (state machine, reducer, schema, type shape) that encodes a decision more precisely than prose, inline only the trimmed decision-bearing parts and briefly note that it came from a prototype.
   2. *Contract Anchor Paths*: concrete file paths that are themselves part of the change contract (such as a targeted spec/policy doc, config file, or specific skill file being created or modified).
+- **Information Retention Standard (single source of truth for drafting, acceptance, and pre-write review)**: judge quality by handoff outcomes (no length or citation-count targets). Decide what to retain by asking: *"If omitted, could a fresh receiver deliver the wrong behavior, relax acceptance, expand authorization, or misapply the decision to an adjacent problem?"* Keep key conclusions directly in `spec.md` (original transcripts are for traceability only); when citing accessible repo materials, note their purpose and scope. Never require companion files, per-question ledgers, per-sentence tags, fixed boilerplate, or minimum length:
+  - *Trade-offs, authorization, scope & exceptions*: for user-corrected, easily re-litigated, or scoped decisions, retain the **final choice**, **grounded rationale** (inline or in a brief subsection), **counterexamples/scenarios**, **authorization boundaries**, **applicable conditions**, and **exceptions**. Never attribute every argument for an adopted option to the user's own words, and never treat a rejected alternative as a permanent global ban.
+  - *Migrations, audit/review findings & handoffs*: for every independent finding or failure scenario, preserve its **trigger condition**, **observable consequence**, and **locatable evidence** — never collapse distinct failure scenarios under a bare topic label.
+  - *Observable behaviors & acceptance details*: preserve **success and failure paths**, **negative conditions** (what must NOT happen), **required user-facing prompts/outputs**, and **exceptions** — keeping prose, examples, and acceptance criteria aligned on every detail that affects pass vs. fail.
+  - *Adjacent-module reuse*: state **principles that carry forward**, **parts still open for discussion**, and **this iteration's scope boundary** (inheriting principles does not approve implementing adjacent modules).
+  - *Spatial/operational relationships*: when prose alone is unclear, retain a trimmed **final-state prototype**, **I/O example**, or **event/state sequence**, distinguishing **mandatory behavior/intent**, **illustrative layout**, and **unsettled details** (never carry superseded early defaults into the final prototype).
 
 Use the following template, adapting sections to the task type:
 
@@ -112,24 +129,39 @@ Module, interface, architecture, schema, API contract, and key interaction decis
 <!-- Use `## Testing Decisions` for executable code changes, or
 `## Verification Decisions` for non-code changes (Markdown skills, docs, config). -->
 
-- What makes a good test or verification here (external behavior and contract
-  compliance, not implementation details).
-- Confirmed modules/seams to test, or confirmed evaluation scenarios, static
-  checks, and acceptance boundaries.
-- Prior art in the repository (similar tests, verification fixtures, or
-  precedent docs/skills), if any.
+- Verification entry points/seams or evaluation scenarios and static checks (note provenance only when omission would affect downstream judgment — e.g. distinguishing user-confirmed boundaries from auto-selected ones; keep genuine user confirmations, and do not tag every item).
+- Acceptance criteria (external behavior and contract compliance, aligned with the Information Retention Standard).
+- Prior art in the repository (similar tests, verification fixtures, or precedent docs/skills), if any.
 
 ## Out of Scope
 
 Explicitly excluded items and boundaries.
 
 ## Further Notes
+<!-- Optional: omit if there are no relevant references, override notes, or caveats. -->
 
-Supplemental context, links/references to relevant glossaries or ADRs,
-pre-flight override notes (if any), and non-blocking caveats.
+Supplemental context, links/references to accessible glossaries, ADRs, or
+evidence docs (noting purpose and scope), pre-flight override notes (if any),
+and non-blocking caveats.
 ```
 
 Omit the HTML instructional comments from the generated `spec.md`.
+
+#### Pre-Write Bidirectional Check
+
+Before writing, perform two quick passes directly in the current session (without spawning another agent, rereading full session transcripts, or asking for another confirmation), using the **Information Retention Standard** above:
+
+1. **Source → Spec**: check for omitted or weakened settled information and restore it directly in the draft; ensure prose, examples, and `Testing Decisions` / `Verification Decisions` stay consistent so acceptance never silently relaxes a settled requirement.
+2. **Spec → Basis**: trace every contract, default, permission, and constraint back to a settled decision, already-formed delegated design, or applicable repository constraint; strip ungrounded contracts, obsolete recommendations, and overbroad authorization claims.
+
+Leave ordinary implementation details to development, and never fabricate or block solely for missing background rationale. If this check uncovers a genuinely blocking Decision Gap, follow Step 3 and stop without creating or overwriting `spec.md`, even if overwrite was approved.
+
+Once both passes are complete and no blocking gaps remain, **re-check the target immediately before writing**:
+
+- If the destination path changed after confirmation, re-check Source Protection and Overwrite Guard against the new path.
+- If the destination was newly created during drafting, or if the previously approved file's contents changed since confirmation, leave the file untouched and pause for explicit overwrite authorization (in both default and auto modes).
+- If the confirmed path and approved contents are unchanged, do not re-ask; if the target still does not exist, create it normally (creating parent directories if needed).
+- Note: this pre-write re-check protects against stale overwrite authorization, but does not guarantee OS-level atomic writes.
 
 ### 6. Read-Only Persistent Doc Reminder
 

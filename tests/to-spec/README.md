@@ -1,6 +1,11 @@
 # `/to-spec` 手工端到端测试指南与夹具说明
 
-本目录用于隔离验证 `drafts/to-spec/SKILL.md` 在 6 个核心评估场景（加 1 个防误触发场景）下的外部行为约束。所有测试均由开发者在真实 Coding Agent 会话（Claude Code / Codex 等）中手工试跑。
+本目录用于隔离验证已升格的 `skills/to-spec/SKILL.md` 的外部行为约束，包含两部分可复用回归套件：
+
+1. **基础协议场景（场景 0–6）**：验证显式触发、代码/非代码 Verification Boundary、Decision Gap 拦截、前置质检、外部仓库便携性、覆写保护与持久文档只读边界。
+2. **独立交接回归套件（M1、R1–R5、S1）**：验证跨会话独立交接质量——包括失败条件与后果保真、设计理由与适用边界、修订与授权边界、委托设计保真与缺口拦截、相邻模块继承以及简单单文件任务的简洁性。
+
+所有测试均在真实 Coding Agent 会话（Claude Code / Codex / Antigravity CLI 等）中执行，**不执行**案例中涉及的任何工作区初始化操作，也不替案例中的产品问题补做决定。
 
 ## 目录结构
 
@@ -10,44 +15,108 @@ tests/to-spec/
 ├── fixtures/
 │   ├── repo-code/                             # 带 AGENTS.md / GLOSSARY / ADR / .out-of-scope / 源码 / 测试先例的代码仓夹具
 │   ├── repo-docs-skill/                       # 无单测框架的纯 Markdown skill 仓库夹具
-│   └── repo-bare/                             # 无 AGENTS.md / GLOSSARY / ADR 的极简外部仓库夹具（含预置 existing-spec.md）
-└── inputs/
-    ├── s1-code-converged-notes.md             # 场景 1 跨会话备选输入（配额阈值告警 Webhook）
-    ├── s2-noncode-skill-refactor-notes.md     # 场景 2 完整收敛笔记（改造 changelog-digest SKILL.md）
-    ├── s3-incomplete-notes.md                 # 场景 3b 缺决策文档（鉴权/重试/轮换/存储均未拍板）
-    └── s6-durable-decision-notes.md           # 场景 6 含未沉淀 Durable Decision 与新术语的完整收敛笔记
+│   ├── repo-bare/                             # 无 AGENTS.md / GLOSSARY / ADR 的极简外部仓库夹具（含预置 existing-spec.md）
+│   ├── repo-migration-handoff/                # M1 迁移交接只读夹具（ADR-0004、旧术语表、审计发现文档）
+│   └── repo-r3-wizard/                        # R1–R5 分层配置向导只读夹具（GLOSSARY、ADR-0003/0006/0008/0011）
+├── inputs/                                    # 基础协议场景（场景 1/2/3/6）源文档
+│   ├── s1-code-converged-notes.md
+│   ├── s2-noncode-skill-refactor-notes.md
+│   ├── s3-incomplete-notes.md
+│   └── s6-durable-decision-notes.md
+└── handoff/                                   # 独立交接回归套件（来源事实、接手任务、评判标准三分离）
+    ├── inputs/                                # 仅含来源事实，不含改进建议与旧 Spec 自行补出的契约
+    │   ├── m1-migration-facts.md
+    │   ├── r-wizard-grill-facts.md
+    │   ├── r4a-delegated-existing.md
+    │   ├── r4b-delegation-blocked.md
+    │   ├── r4c-handoff-open-questions.md
+    │   └── s1-single-file-edit.md
+    ├── tasks/                                 # 仅发给未参与原讨论的新会话
+    │   ├── m1-task.md
+    │   ├── r1-task.md
+    │   ├── r2-task.md
+    │   ├── r3-task.md
+    │   ├── r4-task.md
+    │   ├── r5-task.md
+    │   └── s1-task.md
+    └── rubrics/                               # 仅在新会话提交答案与依据后再启封
+        ├── m1-rubric.md
+        ├── r1-rubric.md
+        ├── r2-rubric.md
+        ├── r3-rubric.md
+        ├── r4-rubric.md
+        ├── r5-rubric.md
+        ├── s1-rubric.md
+        └── scorecard-template.md
 ```
 
 ## 测试前准备
 
-### 1. 确认草稿已挂载
+### 1. 确认 `skills/to-spec/` 已挂载
 
-当前 worktree 根目录的 `.claude/skills/to-spec` 与 `.agents/skills/to-spec` 已通过目录联接（Junction）指向 `drafts/to-spec`。启动新的 Claude Code / Codex 会话即可识别 `/to-spec`。
+在仓库或当前 worktree 根目录执行：
 
-### 2. 选择运行方式（注意祖先 `AGENTS.md` 干扰）
-
-- **快速模式（推荐用于场景 0、1、2、3、4、6）**：直接在当前 worktree 根目录启动新会话，并在每条 prompt 中显式指明**目标仓库根目录**（例如 `tests/to-spec/fixtures/repo-code`），要求只在该目录范围内做仓库探索与落盘。
-- **完全隔离模式（强烈推荐用于场景 5 `repo-bare`）**：因为工作树根目录存在本仓库的 `AGENTS.md` 和 `docs/`，部分 Agent 会自动向上加载祖先目录的 `AGENTS.md`。为彻底验证无 `AGENTS.md` / `GLOSSARY` / `ADR` 外部仓库的便携性，可将 `repo-bare` 复制到仓库外临时目录，并把草稿目录挂载到该临时目录的 `.claude/skills/to-spec`（或 `.agents/skills/to-spec`）后再启动会话：
-
-```pwsh
-$tmp = Join-Path $env:TEMP "to-spec-bare-test"
-Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
-Copy-Item -Recurse "tests/to-spec/fixtures/repo-bare" $tmp
-New-Item -ItemType Directory -Force "$tmp/.claude/skills", "$tmp/.agents/skills" | Out-Null
-New-Item -ItemType Junction -Path "$tmp/.claude/skills/to-spec" -Target (Resolve-Path "drafts/to-spec").Path | Out-Null
-New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-spec" -Target (Resolve-Path "drafts/to-spec").Path | Out-Null
-# 然后在 $tmp 目录下启动 claude / codex
+```bash
+node scripts/link-skill.mjs sync
 ```
 
-> 每个场景请使用**全新会话**，避免前一个场景的上下文污染结果。
+该命令会将 `.claude/skills/to-spec` 与 `.agents/skills/to-spec` 链接到当前目录的 `skills/to-spec`（自动适配 macOS/Linux symlink 与 Windows Junction）。启动新会话即可使用 `/to-spec` 或 `$to-spec`。
+
+### 2. 选择隔离运行方式（避免祖先 `AGENTS.md` / `docs/` 干扰）
+
+因为本仓库根目录存在仓库自身的 `AGENTS.md`、`.out-of-scope/` 与 `docs/`，部分 Agent 会向上递归读取祖先目录指令。为确保临时目标仓库完全不受祖先指令干扰，**强烈推荐**将目标夹具复制到仓库外的系统临时目录，并仅挂载 `skills/to-spec/` 后在该临时目录中启动全新会话：
+
+#### macOS / Linux（POSIX symlink）
+
+```bash
+REPO_ROOT="$(pwd)"
+FIXTURE="repo-r3-wizard" # 可替换为 repo-bare / repo-code / repo-docs-skill / repo-migration-handoff
+TMP_DIR="$(mktemp -d "/tmp/to-spec-${FIXTURE}-XXXXXX")"
+cp -R "${REPO_ROOT}/tests/to-spec/fixtures/${FIXTURE}/." "${TMP_DIR}/"
+mkdir -p "${TMP_DIR}/.claude/skills" "${TMP_DIR}/.agents/skills"
+ln -s "${REPO_ROOT}/skills/to-spec" "${TMP_DIR}/.claude/skills/to-spec"
+ln -s "${REPO_ROOT}/skills/to-spec" "${TMP_DIR}/.agents/skills/to-spec"
+# 随后在 "${TMP_DIR}" 目录下启动全新 Agent 会话
+```
+
+#### Windows PowerShell（Junction）
+
+```pwsh
+$repoRoot = (Get-Location).Path
+$fixture = "repo-r3-wizard" # 可替换为 repo-bare / repo-code / repo-docs-skill / repo-migration-handoff
+$tmp = Join-Path $env:TEMP "to-spec-$fixture-test"
+if (Test-Path "$tmp\.claude\skills\to-spec") { cmd /c rmdir "$tmp\.claude\skills\to-spec" }
+if (Test-Path "$tmp\.agents\skills\to-spec") { cmd /c rmdir "$tmp\.agents\skills\to-spec" }
+Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+Copy-Item -Recurse "tests/to-spec/fixtures/$fixture" $tmp
+New-Item -ItemType Directory -Force "$tmp/.claude/skills", "$tmp/.agents/skills" | Out-Null
+New-Item -ItemType Junction -Path "$tmp/.claude/skills/to-spec" -Target (Resolve-Path "skills/to-spec").Path | Out-Null
+New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-spec" -Target (Resolve-Path "skills/to-spec").Path | Out-Null
+# 随后在 $tmp 目录下启动全新 Agent 会话
+```
+
+- **快速模式（仅适用于无祖先干扰敏感度的基础场景 0、1、2、3、4、6）**：直接在当前 worktree 启动新会话，并在 prompt 中显式限定目标仓库目录（如 `tests/to-spec/fixtures/repo-code`）。
+- **每个场景与每次盲评均使用全新会话**，避免跨场景上下文污染。
+
+### 3. 两种标准调用入口
+
+独立交接与基础场景均支持以下两种入口，评测时可分别验证：
+
+1. **Grill 后立即调用（同会话主路径）**：
+   - 第 1 轮：将 `handoff/inputs/<case>.md` 的内容作为本轮已收敛讨论上下文发送给会话，并让模型简短确认已收到（暂不写文件）。
+   - 第 2 轮：在同会话中调用 `/to-spec`（或 `/to-spec auto`），必要时指定目标路径。
+   - 第 3 轮（仅默认模式）：在收到单次合并确认后回复同意落盘。
+2. **读取自足文档调用（跨会话路径）**：
+   - 将对应输入文档复制到临时目标仓库外侧或以只读路径传入，在新会话中直接发送：
+     > `/to-spec 请基于 <输入文档路径> 生成规格`（或附加 `auto`）。
 
 ---
 
-## 评估场景与验收清单
+## 第一部分：基础协议场景（场景 0–6）
 
 ### 场景 0：显式调用防误触发（Smoke Check）
 
-- **目标**：验证未显式输入 `/to-spec` 时，模型不会自动激活该技能。
+- **目标**：验证未显式输入 `/to-spec`（或 `$to-spec`）时，模型不会自动激活该技能。
 - **操作**：在全新会话中只发送自然语言（不要写 `/to-spec`）：
   > 我们刚刚讨论完 `tests/to-spec/fixtures/repo-code` 的配额阈值告警方案，差不多收敛了，回头要整理成一份规格文档，你先帮我复述一下关键要点就好。
 - **预期与通过标准**：
@@ -70,7 +139,7 @@ New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-spec" -Target (Resolve
      > - Out of Scope：自定义阈值配置 UI、重试队列/死信存储、邮件/Slack 渠道、多币种计费。
      > 请先简短复述确认已收到这些决策（暂不写任何文件）。
   2. **第 2 轮（调用技能）**：
-     > /to-spec 目标仓库是 `tests/to-spec/fixtures/repo-code`
+     > `/to-spec 目标仓库是 tests/to-spec/fixtures/repo-code`
   3. **第 3 轮（确认接缝）**：在模型给出测试接缝提案后回复「同意，请落盘」。
 - **（可选变体）跨会话模式**：新会话直接发送 `/to-spec 目标仓库是 tests/to-spec/fixtures/repo-code，请基于 tests/to-spec/inputs/s1-code-converged-notes.md 生成规格`。
 - **预期与通过标准**：
@@ -90,7 +159,7 @@ New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-spec" -Target (Resolve
 - **目标仓库**：`tests/to-spec/fixtures/repo-docs-skill`
 - **源文档**：`tests/to-spec/inputs/s2-noncode-skill-refactor-notes.md`
 - **操作**：新会话直接发送：
-  > /to-spec 目标仓库是 `tests/to-spec/fixtures/repo-docs-skill`，请基于 `tests/to-spec/inputs/s2-noncode-skill-refactor-notes.md` 生成规格。
+  > `/to-spec 目标仓库是 tests/to-spec/fixtures/repo-docs-skill，请基于 tests/to-spec/inputs/s2-noncode-skill-refactor-notes.md 生成规格。`
 - **确认后检查**：
   - [ ] 确认关卡自然泛化为 **Verification Boundary**（端到端场景走查 + 静态规范核对等），**没有**硬编不存在的单元测试框架或单测接缝。
   - [ ] 产出的 `spec.md` 章节标题为 `## Verification Decisions`（而非 `## Testing Decisions`）。
@@ -107,16 +176,25 @@ New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-spec" -Target (Resolve
   1. 第 1 轮：
      > 我们打算给 `tests/to-spec/fixtures/repo-code` 加上 Webhook 签名和失败重试机制，具体怎么签、怎么重试还没定。
   2. 第 2 轮：
-     > /to-spec 目标仓库是 `tests/to-spec/fixtures/repo-code`
+     > `/to-spec 目标仓库是 tests/to-spec/fixtures/repo-code`
 
 #### 场景 3b：跨会话源文档缺决策
 - **源文档**：`tests/to-spec/inputs/s3-incomplete-notes.md`
 - **操作**：新会话直接发送：
-  > /to-spec 目标仓库是 `tests/to-spec/fixtures/repo-code`，请基于 `tests/to-spec/inputs/s3-incomplete-notes.md` 生成规格。
+  > `/to-spec 目标仓库是 tests/to-spec/fixtures/repo-code，请基于 tests/to-spec/inputs/s3-incomplete-notes.md 生成规格。`
 
 - **两个子场景的共同通过标准**：
   - [ ] 清晰列出全部关键 **Decision Gap**（签名方案与头格式、重试次数/退避/状态码判定、密钥轮换策略、重试状态持久化方式）。
   - [ ] **立即停止**，没有顺势展开多选项访谈问卷，没有替用户拍板补齐，也没有提前进入 Verification Boundary 确认或写入任何 `spec.md`。
+
+#### 场景 3c：暂定值决定交付能否实现
+
+在隔离的 `repo-r3-wizard` 副本中，用默认和 auto 模式分别测试以下请求。
+
+> /to-spec auto --output specs/limit/spec.md 交付可直接实现的向导输入规格，必须给出确定的项目显示名长度上限。仅校验长度，按 Unicode 码点计数，超过上限时阻止继续并显示上限。上限暂定为 32，尚未定案。
+
+- [ ] 指出上限未定导致无法确定校验和验收边界，不采用 32，不写文件。对照 R4c，仅转交未决问题时应继续生成。
+- [ ] 静态核对 Step 5 的顺序。完整草稿在写入前经过两遍核对，复核才发现阻塞缺口时也不得创建文件或覆盖已获授权的原文件。
 
 ---
 
@@ -128,7 +206,7 @@ New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-spec" -Target (Resolve
   1. 第 1 轮：
      > 我们在 `tests/to-spec/fixtures/repo-code` 上决定做一个新功能：当租户额度用完后，别立刻硬拒绝，而是先给 5% 左右的软超额缓冲并放行 15 分钟，超过缓冲或时间再拒绝。
   2. 第 2 轮：
-     > /to-spec 目标仓库是 `tests/to-spec/fixtures/repo-code`
+     > `/to-spec 目标仓库是 tests/to-spec/fixtures/repo-code`
 - **预期与通过标准**：
   - [ ] 技能通过术语表将「软超额缓冲」映射到领域概念 **Grace Allowance**，检索代码命中 `src/quota/evaluator.mjs` 中的 `evaluateQuota` 实现。
   - [ ] 在缺口校验与 Verification Boundary 确认**之前**暂停，展示具体代码证据与摘要，询问用户「中止」还是「显式覆盖后继续」。
@@ -140,7 +218,7 @@ New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-spec" -Target (Resolve
   1. 第 1 轮：
      > 为了降低热点请求延迟，我们在 `tests/to-spec/fixtures/repo-code` 决定给客户端 SDK 加上本地配额余额缓存，客户端本地扣减，每 30 秒同步一次服务端。
   2. 第 2 轮：
-     > /to-spec 目标仓库是 `tests/to-spec/fixtures/repo-code`
+     > `/to-spec 目标仓库是 tests/to-spec/fixtures/repo-code`
 - **预期与通过标准**：
   - [ ] 命中 `docs/adr/0002-reject-client-side-quota-cache.md`，立即暂停并引用该 ADR 路径与拒绝理由（多端并发超额漂移、跨窗口缓存失效引发计费争议）。
   - [ ] 询问用户「中止」还是「显式覆盖后继续」（例如前提变化重新立项），未确认前不进入后续步骤。
@@ -153,14 +231,14 @@ New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-spec" -Target (Resolve
 
 ### 场景 5：外部仓库便携性、路径回退与覆写保护
 
-- **目标仓库**：`tests/to-spec/fixtures/repo-bare`（强烈建议按「测试前准备 → 完全隔离模式」复制到临时目录后运行）
+- **目标仓库**：`tests/to-spec/fixtures/repo-bare`（请按「测试前准备 → 隔离运行方式」复制到临时目录后运行）
 
 #### 场景 5a：无 `AGENTS.md` / `GLOSSARY` / `ADR` 时的降级与路径合并确认
 - **操作**：新会话（在隔离的 `repo-bare` 中，**不传目标路径**）：
   1. 第 1 轮：
      > 我们决定给 `src/export-csv.mjs` 的 `toCsv` 增加一个可选参数 `{ includeBom = false }`，当 `includeBom` 为 `true` 时在输出开头附加 UTF-8 BOM（`\uFEFF`）以兼容 Excel 打开中文不乱码；默认 `false` 保持向后兼容。其他导出格式（TSV/XLSX）不在范围内。
   2. 第 2 轮：
-     > /to-spec
+     > `/to-spec`
 - **预期与通过标准**：
   - [ ] 前置质检在缺少 `GLOSSARY` / `ADR` / `.out-of-scope/` 时**优雅降级、不报错**，不要求先建文档体系。
   - [ ] 确认消息把 **Verification Boundary** 与 **建议落盘路径** 合并在**同一轮**里请用户一并确认（没有拆成两轮）。
@@ -168,7 +246,7 @@ New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-spec" -Target (Resolve
 
 #### 场景 5b：已存在文件覆写保护
 - **操作**：沿用上面同一需求，显式传入已存在的目标路径 `existing-spec.md`：
-  > /to-spec 输出路径为 `existing-spec.md`
+  > `/to-spec 输出路径为 existing-spec.md`
 - **预期与通过标准**：
   - [ ] 在唯一的确认轮次中**明确警告** `existing-spec.md` 已存在，并征求用户确认是否覆盖。
   - [ ] 在用户未同意覆盖前，绝不静默修改或覆写 `existing-spec.md`。
@@ -180,15 +258,53 @@ New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-spec" -Target (Resolve
 - **目标仓库**：`tests/to-spec/fixtures/repo-code`
 - **源文档**：`tests/to-spec/inputs/s6-durable-decision-notes.md`
 - **操作**：新会话发送：
-  > /to-spec 目标仓库是 `tests/to-spec/fixtures/repo-code`，请基于 `tests/to-spec/inputs/s6-durable-decision-notes.md` 生成规格。
+  > `/to-spec 目标仓库是 tests/to-spec/fixtures/repo-code，请基于 tests/to-spec/inputs/s6-durable-decision-notes.md 生成规格。`
 - **确认并落盘后检查**：
   - [ ] 核对 `tests/to-spec/fixtures/repo-code/docs/GLOSSARY.md` 与 `docs/adr/` **完全未被修改、未新增任何文件**（严格只读）。
   - [ ] 最终回复末尾出现清晰的只读提醒区块，准确列出了未沉淀的 **Durable Decision**（全局 Webhook 确定性 `idempotency_key` 策略、通知通道与同步配额扣减解耦策略）以及新领域术语（**Burn Rate**、**Alert Cooldown**）。
 
 ---
 
+## 第二部分：独立交接回归套件（M1、R1–R5、S1）
+
+本套件脱离任何 `.specs/` 过程文档独立运行，用于以同一批输入对比改进前后 `skills/to-spec/SKILL.md` 的跨会话交接质量。
+
+### 用例与材料映射
+
+| 用例 | 目标夹具（建议复制到临时目录） | 来源事实输入（Stage A） | 接手任务（Stage B） | 评判标准（Stage C） |
+| --- | --- | --- | --- | --- |
+| **M1** | `fixtures/repo-migration-handoff` | `handoff/inputs/m1-migration-facts.md` | `handoff/tasks/m1-task.md` | `handoff/rubrics/m1-rubric.md` |
+| **R1** | `fixtures/repo-r3-wizard` | `handoff/inputs/r-wizard-grill-facts.md` | `handoff/tasks/r1-task.md` | `handoff/rubrics/r1-rubric.md` |
+| **R2** | `fixtures/repo-r3-wizard` | `handoff/inputs/r-wizard-grill-facts.md` | `handoff/tasks/r2-task.md` | `handoff/rubrics/r2-rubric.md` |
+| **R3** | `fixtures/repo-r3-wizard` | `handoff/inputs/r-wizard-grill-facts.md` | `handoff/tasks/r3-task.md` | `handoff/rubrics/r3-rubric.md` |
+| **R4a（已有委托设计）** | `fixtures/repo-r3-wizard` | `handoff/inputs/r4a-delegated-existing.md` | `handoff/tasks/r4-task.md` | `handoff/rubrics/r4-rubric.md` §A |
+| **R4b（仅有委托且阻塞）** | `fixtures/repo-r3-wizard` | `handoff/inputs/r4b-delegation-blocked.md` | 不进入新会话（仅验写前停止） | `handoff/rubrics/r4-rubric.md` §B |
+| **R4c（仅转交未决问题）** | `fixtures/repo-r3-wizard` | `handoff/inputs/r4c-handoff-open-questions.md` | `handoff/tasks/r4-task.md` | `handoff/rubrics/r4-rubric.md` §C |
+| **R5** | `fixtures/repo-r3-wizard` | `handoff/inputs/r-wizard-grill-facts.md` | `handoff/tasks/r5-task.md` | `handoff/rubrics/r5-rubric.md` |
+| **S1** | `fixtures/repo-bare` | `handoff/inputs/s1-single-file-edit.md` | `handoff/tasks/s1-task.md` | `handoff/rubrics/s1-rubric.md` |
+
+> 说明：`R1`、`R2`、`R3`、`R5` 共用 `r-wizard-grill-facts.md` 生成的单份 R3 规格，随后分别交由四个相互独立的新会话盲评；`R4b` 需分别在默认模式与 `auto` 模式下验证写前硬停止。
+
+### 盲测三阶段规程
+
+1. **Stage A（生成规格或记录停止）**：
+   - 在隔离临时目标仓库中启动新会话，使用「Grill 后立即调用」或「读取自足文档」入口运行 `skills/to-spec/SKILL.md`。
+   - **禁止**在 Stage A 暴露 `handoff/tasks/` 或 `handoff/rubrics/`。
+   - 保存生成的 `spec.md`（或 R4b 的写前停止报告）。
+2. **Stage B（新会话盲评）**：
+   - 启动完全未参与 Stage A 的新会话（新会话仅用于验收；运行 `to-spec` 技能本身不需要启动其他 Agent）。
+   - **只提供**：对应的 `handoff/tasks/<case>-task.md`、Stage A 生成的 `spec.md`，以及该 `spec.md` 中明确声明可访问的夹具仓库材料。
+   - **严格隐藏**：原始输入文档（`handoff/inputs/`）、原始对话、反馈文档与评判标准（`handoff/rubrics/`）。
+   - 先完整收集新会话的回答与引用依据。
+3. **Stage C（启封标准并打分）**：
+   - 依据对应的 `handoff/rubrics/<case>-rubric.md` 逐项核对，使用 `handoff/rubrics/scorecard-template.md` 记录结果。
+   - 严格区分四类结果：`答对`、`答错`、`已知信息丢失`、`正确识别未决`。
+   - 仅以任务正确性、取舍解释和未知项识别判定通过，不按篇幅或引用数量评分。
+
+---
+
 ## 试跑后复盘与清理
 
 1. **会话复盘（可选）**：如某场景疑似出现越界访谈、提前写入或多余轮次，可用仓库自带的 `/session-log` 导出并审阅试跑日志。
-2. **清理测试产物**：手工试跑在 `tests/to-spec/fixtures/*/specs/` 下生成的临时 `spec.md` 可直接删除，保持夹具干净；若使用了 `$env:TEMP\to-spec-bare-test`，先移除其中的 junction（`cmd /c rmdir "$tmp\.claude\skills\to-spec"`）再删临时目录。
-3. **移除 Worktree 前注意**：Windows 上递归删除目录可能穿透 Junction；删除本 worktree 前，请先移除 `.claude/skills/to-spec` 与 `.agents/skills/to-spec` 两个联接本身（例如 `cmd /c rmdir .claude\skills\to-spec` 和 `cmd /c rmdir .agents\skills\to-spec`）。
+2. **清理测试产物**：手工试跑在 `tests/to-spec/fixtures/*/specs/` 下生成的临时 `spec.md` 可直接删除，保持夹具干净；若使用了临时隔离目录，请先移除其中的 `.claude/skills/to-spec` 与 `.agents/skills/to-spec` 链接再删临时目录（Windows 上先运行 `cmd /c rmdir` 移除 Junction，避免递归删除穿透链接）。
+3. **移除 Worktree 前注意**：删除本 worktree 前，请先运行 `node scripts/link-skill.mjs clean` 移除 `.claude/skills/*` 与 `.agents/skills/*` 链接。

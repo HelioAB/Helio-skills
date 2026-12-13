@@ -1,12 +1,16 @@
 # to-spec
 
-将已收敛的讨论或自足文档综合为本地阶段性规格文档的纯转换技能上下文；只做综合与质检，不做需求访谈，也不直接交互外部 issue tracker。
+将已收敛的讨论或自足文档综合为支持独立交接的本地阶段性规格。只做综合与质检，不补全设计，不做需求访谈，也不直接交互外部 issue tracker。
 
 ## Language
 
 **Spec**:
-由已收敛决策与代码库理解综合而成的本地阶段性任务规格文档，描述要构建的外部行为与 **Verification Boundary**，以 **Initial Publish Body** 形态落盘；对应工作合并后即可删除，绝不作为 **Durable Decision** 的唯一载体。
+由已收敛决策与代码库理解综合而成的本地阶段性任务规格文档，以 **Initial Publish Body** 形态描述外部行为与 **Verification Boundary**，保留影响后续判断的设计理由，支持 **Independent Handoff**。对应工作合并后即可删除，绝不作为 **Durable Decision** 的唯一载体。
 _Avoid_: PRD、永久设计文档、Issue 副本
+
+**Independent Handoff**:
+接手者仅凭 **Spec** 及其声明的可访问材料即可拆票、开发和验收，也能依据关键取舍、授权边界和可继承的原则继续讨论相邻问题，判断哪些约束已定、哪些仍可调整。
+_Avoid_: 会话复刻、问答归档
 
 **Durable Decision**:
 生命周期超过单个任务、需要在后续变更中持续生效的领域术语或架构决策，归属项目 `GLOSSARY` 或 `ADR`，而非只存在于阶段性的 **Spec** 中。
