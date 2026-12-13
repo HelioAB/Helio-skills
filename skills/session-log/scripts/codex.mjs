@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fmtDate, fmtBytes, detectExitCodeError } from './lib/format.mjs';
-import { sameFile, runBackend } from './lib/cli.mjs';
+import { sameFile, isMainModule, findLastLine, runBackend } from './lib/cli.mjs';
 
 const USAGE = `codex — session-log backend: Codex rollout-*.jsonl session logs (single-file)
 
@@ -30,9 +30,11 @@ options:
   --only <list>        transcript roles: user,assistant
                        (default user,assistant,compact-summary)
   --full               user: print full prompt text instead of preview
-  --max-len <n>        truncate preview strings everywhere (user, tools, transcript);
-                       per-view defaults 100/120/240 when unset
-  --json               NDJSON output (summary: single JSON object)
+  --max-len <n>        text previews: user and tools input 100, tools error 120,
+                       transcript tool/error/thinking/compact summary 240
+                       (does not limit dialogue, user --full or JSON)
+  --json               NDJSON per record (transcript/user/tools/usage/grep);
+                       summary: single JSON object (get always outputs one JSON object)
   -i                   grep: case-insensitive
 
 locator:
@@ -108,7 +110,9 @@ function readSessionMetaHead(file) {
 
 function normalizePath(p) {
   if (!p) return '';
-  const resolved = path.resolve(p);
+  let resolved = p;
+  try { resolved = fs.realpathSync.native(p); } catch {}
+  resolved = path.resolve(resolved);
   return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
 }
 
@@ -169,6 +173,7 @@ function resolveCurrent() {
 }
 
 function isCurrentSessionFile(file) {
+  if (!process.env.CODEX_THREAD_ID) return false;
   const info = resolveCurrentInfo({ quiet: true });
   if (!info || info.via.startsWith('heuristic')) return false;
   return sameFile(info.file, file);
@@ -202,19 +207,7 @@ function isRealHumanMessage(payload, text) {
   return !HARNESS_PREFIX_RE.test(trimmed);
 }
 
-// ---------- current-invocation boundary ----------
-
-function toolInvokesSkill(e) {
-  if (e.type !== 'response_item' || !e.payload) return false;
-  const p = e.payload;
-  if (p.type !== 'function_call' && p.type !== 'custom_tool_call') return false;
-  const rawArgs = typeof p.arguments === 'string'
-    ? p.arguments
-    : typeof p.input === 'string'
-      ? p.input
-      : JSON.stringify(p.arguments ?? p.input ?? '');
-  return /(?:codex|export)\.mjs\b/.test(rawArgs);
-}
+// ---------- current-turn boundary ----------
 
 function opensUserTurn(e) {
   if (e.parseError || e.type !== 'response_item' || !e.payload) return false;
@@ -225,17 +218,7 @@ function opensUserTurn(e) {
 }
 
 function findInvocationStartLine(entries) {
-  let anchor = -1;
-  for (let i = entries.length - 1; i >= 0; i--) {
-    if (toolInvokesSkill(entries[i])) {
-      anchor = i;
-      break;
-    }
-  }
-  for (let i = anchor === -1 ? entries.length - 1 : anchor - 1; i >= 0; i--) {
-    if (opensUserTurn(entries[i])) return entries[i].line;
-  }
-  return null;
+  return findLastLine(entries, opensUserTurn);
 }
 
 // ---------- parsing & normalization ----------
@@ -438,12 +421,15 @@ function extractSummaryMeta({ entries, all }) {
   };
 }
 
-runBackend({
+export const backend = {
   usage: USAGE,
-  hideMetaInUser: true,
   resolveCurrent,
   isCurrentSessionFile,
   findInvocationStartLine,
   buildEvents,
   extractSummaryMeta,
-});
+};
+
+if (isMainModule(import.meta.url)) {
+  runBackend(backend);
+}

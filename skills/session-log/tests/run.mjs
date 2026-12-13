@@ -112,10 +112,8 @@ test('transcript --no-tools hides tool call and result lines', () => {
 });
 
 // ---------- JSON output ----------
-// Known gaps in the current implementation, reported separately and not frozen
-// here: transcript ignores --json, and usage --json appends its human-readable
-// rows and total after the NDJSON records. get always prints JSON, so --json
-// is a no-op there.
+// summary --json and get emit a single JSON object; transcript, user, tools,
+// usage, and grep emit one JSON object per record (NDJSON) with --json.
 
 test('--json emits one JSON object for summary', () => {
   const out = runOk([BACKEND, 'summary', FIXTURE, '--json']).stdout.trim();
@@ -129,7 +127,7 @@ test('--json emits one JSON object for summary', () => {
 
 test('--json emits valid NDJSON for user/tools/grep', () => {
   const cases = [
-    ['user', 5],
+    ['user', 3],
     ['tools', 2],
   ];
   for (const [cmd, count] of cases) {
@@ -217,11 +215,11 @@ test('export writes the five views and reruns byte-identically', () => {
     const args = [EXPORT, 'claude-code', FIXTURE, '--out', outDir];
     runOk(args);
     const expected = [
-      '11111111-summary.md',
-      '11111111-tools.md',
-      '11111111-transcript.md',
-      '11111111-usage.md',
-      '11111111-user.md',
+      `${SESSION_ID}-summary.md`,
+      `${SESSION_ID}-tools.md`,
+      `${SESSION_ID}-transcript.md`,
+      `${SESSION_ID}-usage.md`,
+      `${SESSION_ID}-user.md`,
     ];
     assert.deepEqual(fs.readdirSync(outDir).sort(), expected);
 
@@ -232,9 +230,10 @@ test('export writes the five views and reruns byte-identically', () => {
     for (const f of expected)
       assert.equal(fs.readFileSync(path.join(outDir, f), 'utf8'), snapshot[f], f);
 
-    assert.ok(!snapshot['11111111-transcript.md'].includes('→ Read'));
-    assert.ok(!snapshot['11111111-transcript.md'].includes('Base directory for this skill'));
-    assert.ok(snapshot['11111111-transcript.md'].includes('<command-name>/session-log</command-name>'));
+    assert.equal(snapshot[`${SESSION_ID}-user.md`], runOk([BACKEND, 'user', FIXTURE]).stdout);
+    assert.ok(!snapshot[`${SESSION_ID}-transcript.md`].includes('→ Read'));
+    assert.ok(!snapshot[`${SESSION_ID}-transcript.md`].includes('Base directory for this skill'));
+    assert.ok(snapshot[`${SESSION_ID}-transcript.md`].includes('<command-name>/session-log</command-name>'));
   } finally {
     fs.rmSync(outDir, { recursive: true, force: true });
   }
@@ -520,35 +519,36 @@ test('export supports antigravity (agy) and codex (codex-cli) with --views and -
 
     runOk([EXPORT, 'agy', 'current', '--out', agOut], { env: agEnv });
     const agExpected = [
-      'cccccccc-summary.md',
-      'cccccccc-tools.md',
-      'cccccccc-transcript.md',
-      'cccccccc-usage.md',
-      'cccccccc-user.md',
+      `${agId}-summary.md`,
+      `${agId}-tools.md`,
+      `${agId}-transcript.md`,
+      `${agId}-usage.md`,
+      `${agId}-user.md`,
     ];
     assert.deepEqual(fs.readdirSync(agOut).sort(), agExpected);
-    const agTr = fs.readFileSync(path.join(agOut, 'cccccccc-transcript.md'), 'utf8');
+    const agTr = fs.readFileSync(path.join(agOut, `${agId}-transcript.md`), 'utf8');
     assert.ok(!agTr.includes('→ read_file'));
     assert.ok(!agTr.includes('ADDITIONAL_METADATA'));
     assert.ok(!agTr.includes('Now summarize this session.'));
 
     // With --include-current and --views subset
     runOk([EXPORT, 'antigravity', 'current', '--out', agOut, '--views', 'user', '--include-current'], { env: agEnv });
-    const agUserFull = fs.readFileSync(path.join(agOut, 'cccccccc-user.md'), 'utf8');
+    const agUserFull = fs.readFileSync(path.join(agOut, `${agId}-user.md`), 'utf8');
     assert.ok(agUserFull.includes('Now summarize this session.'));
 
     // 2. Codex via alias "codex-cli"
     const codexOut = path.join(tmp, 'out-codex');
+    const codexId = '33333333-3333-4333-8333-333333333333';
     runOk([EXPORT, 'codex-cli', CODEX_FIXTURE, '--out', codexOut]);
     const codexExpected = [
-      '33333333-summary.md',
-      '33333333-tools.md',
-      '33333333-transcript.md',
-      '33333333-usage.md',
-      '33333333-user.md',
+      `${codexId}-summary.md`,
+      `${codexId}-tools.md`,
+      `${codexId}-transcript.md`,
+      `${codexId}-usage.md`,
+      `${codexId}-user.md`,
     ];
     assert.deepEqual(fs.readdirSync(codexOut).sort(), codexExpected);
-    const codexTr = fs.readFileSync(path.join(codexOut, '33333333-transcript.md'), 'utf8');
+    const codexTr = fs.readFileSync(path.join(codexOut, `${codexId}-transcript.md`), 'utf8');
     assert.ok(!codexTr.includes('→ shell_command'));
     assert.ok(!codexTr.includes('Sandbox active.'));
     assert.ok(!codexTr.includes('AGENTS.md'));

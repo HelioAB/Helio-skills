@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fmtDate, fmtBytes } from './lib/format.mjs';
-import { sameFile, runBackend } from './lib/cli.mjs';
+import { sameFile, isMainModule, findLastLine, runBackend } from './lib/cli.mjs';
 
 const USAGE = `claude-code — session-log backend: Claude Code conversation-history .jsonl
 
@@ -15,7 +15,7 @@ usage: node claude-code.mjs <command> <file|current> [args] [options]
 commands:
   summary              session overview: meta, timeline, counts, tools, tokens
   transcript           readable conversation (merged turns, [compact-summary] lines)
-  user                 real user prompts only
+  user                 real user prompts only (excludes meta and command wrappers)
   tools                tool calls with brief input + result status
   usage                token usage per assistant message + totals
   get <ref>            full JSON of one entry; ref = event idx | L<line> | uuid prefix
@@ -32,18 +32,26 @@ options:
   --only <list>        transcript roles: user,assistant,attachment,compact-summary
                        (default user,assistant,compact-summary)
   --full               user: print full prompt text instead of preview
-  --max-len <n>        truncate preview strings everywhere (user, tools, transcript);
-                       per-view defaults 100/120/240 when unset
-  --json               NDJSON output (summary: single JSON object)
+  --max-len <n>        text previews: user and tools input 100, tools error 120,
+                       transcript tool/error/thinking/compact summary 240
+                       (does not limit dialogue, user --full or JSON)
+  --json               NDJSON per record (transcript/user/tools/usage/grep);
+                       summary: single JSON object (get always outputs one JSON object)
   -i                   grep: case-insensitive
 
 locator:
   current               instead of a file path, resolve this session's log:
                        \$CLAUDE_CODE_SESSION_ID →
                        \${CLAUDE_CONFIG_DIR:-~/.claude}/projects/<munged-cwd>/<id>.jsonl
-                       (fallbacks: id search across project dirs, newest-file
-                       heuristic); parses of it exclude the current invocation
-                       by default; the resolution note goes to stderr`;
+                       (fallback: id search across project dirs; errors if set
+                       but not found). Only when \$CLAUDE_CODE_SESSION_ID is
+                       unset does it fall back to the newest file in the
+                       project dir (noted on stderr).
+                       note: after --resume/--continue, if \$CLAUDE_CODE_SESSION_ID
+                       still holds the previous session id, "current" still
+                       reads that id; pass the resumed file's explicit path
+                       instead (explicit paths are only trimmed when they match
+                       the env-id target).`;
 
 // ---------- current-session resolution ----------
 
@@ -51,7 +59,6 @@ locator:
 //   <root>/projects/<munged-cwd>/<session-id>.jsonl
 // where <root> is $CLAUDE_CONFIG_DIR or ~/.claude and <munged-cwd> is the
 // session's working directory with every non-alphanumeric char → one "-".
-const FRESH_MS = 10 * 60 * 1000;
 
 function jsonlFiles(dir) {
   let names;
@@ -92,15 +99,6 @@ function resolveCurrentInfo({ quiet = false } = {}) {
   if (id) {
     const direct = path.join(dirByCwd, `${id}.jsonl`);
     if (fs.existsSync(direct)) {
-      // Documented edge: after --continue/--resume without an explicit id the
-      // env var can still hold the startup session's id. If a different file in
-      // the same directory was written within the freshness window, trust that.
-      const top = jsonlFiles(dirByCwd)[0];
-      if (top && path.resolve(top.p) !== path.resolve(direct) && Date.now() - top.mtime < FRESH_MS) {
-        if (!quiet)
-          console.error(`warning: env session id resolves to a file that is not the newest; using ${top.p}`);
-        return note(top.p, 'newest, env id stale');
-      }
       return note(direct, 'env id');
     }
     // Derived path missing (different cwd, >200-char munged name, config dir
@@ -153,44 +151,69 @@ function resolveCurrent() {
 // resolution backed by the session id. The env-less newest-file heuristic is
 // too weak to justify trimming, so it fails open: at worst extra content stays.
 function isCurrentSessionFile(file) {
+  if (!process.env.CLAUDE_CODE_SESSION_ID) return false;
   const info = resolveCurrentInfo({ quiet: true });
   if (!info || info.via.startsWith('heuristic')) return false;
   return sameFile(info.file, file);
 }
 
-// ---------- current-invocation boundary ----------
+// ---------- current-turn boundary & prompt classification ----------
 
-function toolInvokesSkill(e) {
-  if (e.isSidechain || e.type !== 'assistant' || !Array.isArray(e.message?.content)) return false;
-  return e.message.content.some(
-    (b) =>
-      b.type === 'tool_use' &&
-      b.name === 'Bash' &&
-      typeof b.input?.command === 'string' &&
-      /(?:claude-code|export)\.mjs\b/.test(b.input.command)
-  );
+// Claude Code command wrappers consist solely of one or more closed XML-like
+// wrapper tags with optional whitespace between/around them. Requiring full
+// closed-tag coverage avoids misclassifying real prompts that quote or start
+// with a tag (e.g. "<command-name>/help</command-name> why does this appear?").
+// Indistinguishable boundary: if a human sends literally a bare closed wrapper
+// (e.g. "<command-name>/help</command-name>") with no surrounding text, the
+// JSONL entry has the same fields and payload as a harness command record.
+const COMMAND_WRAPPER_TAG =
+  '(?:command-(?:name|message|args)|local-command-(?:caveat|stdout|stderr)|bash-(?:input|stdout|stderr))';
+const COMMAND_WRAPPER_RE = new RegExp(
+  `^\\s*(?:<(${COMMAND_WRAPPER_TAG})>[\\s\\S]*?<\\/\\1>\\s*)+$`
+);
+
+// Command wrappers representing command output or caveats rather than a new
+// user-initiated command invocation; they do not open a new Current Turn.
+const COMMAND_OUTPUT_TAG =
+  '(?:local-command-(?:caveat|stdout|stderr)|bash-(?:stdout|stderr))';
+const COMMAND_OUTPUT_RE = new RegExp(
+  `^\\s*(?:<(${COMMAND_OUTPUT_TAG})>[\\s\\S]*?<\\/\\1>\\s*)+$`
+);
+
+// Standalone <system-reminder> blocks injected by Claude Code (e.g. hook output
+// or runtime reminders) even when isMeta is not set on the enclosing user entry.
+const HARNESS_INJECTION_RE =
+  /^\s*(?:<system-reminder>[\s\S]*?<\/system-reminder>\s*)+$/;
+
+function isCommandWrapper(text) {
+  return COMMAND_WRAPPER_RE.test(text);
+}
+
+function isCommandOutputWrapper(text) {
+  return COMMAND_OUTPUT_RE.test(text);
+}
+
+function isHarnessInjectionText(text) {
+  return HARNESS_INJECTION_RE.test(text);
+}
+
+function opensUserTurnText(text) {
+  if (typeof text !== 'string' || !text.trim()) return false;
+  if (isHarnessInjectionText(text)) return false;
+  if (isCommandOutputWrapper(text)) return false;
+  return true;
 }
 
 function opensUserTurn(e) {
   if (e.isSidechain || e.parseError || e.type !== 'user' || e.isMeta) return false;
   const c = e.message?.content;
-  if (typeof c === 'string') return true;
-  if (Array.isArray(c)) return c.some((b) => b.type === 'text' && b.text);
+  if (typeof c === 'string') return opensUserTurnText(c);
+  if (Array.isArray(c)) return c.some((b) => b.type === 'text' && opensUserTurnText(b.text));
   return false;
 }
 
 function findInvocationStartLine(entries) {
-  let anchor = -1;
-  for (let i = entries.length - 1; i >= 0; i--) {
-    if (toolInvokesSkill(entries[i])) {
-      anchor = i;
-      break;
-    }
-  }
-  for (let i = anchor === -1 ? entries.length - 1 : anchor - 1; i >= 0; i--) {
-    if (opensUserTurn(entries[i])) return entries[i].line;
-  }
-  return null;
+  return findLastLine(entries, opensUserTurn);
 }
 
 // ---------- parsing & normalization ----------
@@ -235,8 +258,8 @@ function buildEvents(entries) {
           idx: events.length,
           kind: 'user',
           text: content,
-          isMeta: !!e.isMeta,
-          isCommand: content.trimStart().startsWith('<'),
+          isMeta: !!e.isMeta || isHarnessInjectionText(content),
+          isCommand: isCommandWrapper(content),
           ...base,
         });
       } else if (Array.isArray(content)) {
@@ -255,8 +278,8 @@ function buildEvents(entries) {
               idx: events.length,
               kind: 'user',
               text: b.text,
-              isMeta: !!e.isMeta,
-              isCommand: b.text.trimStart().startsWith('<'),
+              isMeta: !!e.isMeta || isHarnessInjectionText(b.text),
+              isCommand: isCommandWrapper(b.text),
               ...base,
             });
           }
@@ -331,11 +354,15 @@ function extractSummaryMeta({ entries, all }) {
   };
 }
 
-runBackend({
+export const backend = {
   usage: USAGE,
   resolveCurrent,
   isCurrentSessionFile,
   findInvocationStartLine,
   buildEvents,
   extractSummaryMeta,
-});
+};
+
+if (isMainModule(import.meta.url)) {
+  runBackend(backend);
+}

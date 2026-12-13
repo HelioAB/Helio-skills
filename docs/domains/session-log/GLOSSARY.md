@@ -16,10 +16,14 @@ _Avoid_：Path、Target、Session ref
 由 coding agent 宿主自动拼入会话日志的非人类指令或上下文块（如 skill 正文、环境元数据、developer/system 注入消息），在 `user` 视图中被过滤、在 `transcript` 中可隐藏。
 _Avoid_：Meta noise、System prompt、Wrapper text
 
+**Current Turn**：
+当前会话中从最后一次真实用户请求开始的对话轮次。**Harness Injection** 不单独开启一轮，工具调用是否已写入日志也不影响轮次起点。
+_Avoid_：最近一次工具调用、最后一条 user 记录
+
 **Current-Turn Suffix Trim**：
-解析 **Locator** 为 `current` 时默认执行的尾部裁剪行为，仅截去当前正在服务的触发轮及其后续步骤，使保留事件的 `#idx` 序号仍与原始日志一致。
+读取当前会话时默认排除 **Current Turn** 的尾部裁剪行为，保留此前事件的原始编号和行号。
 _Avoid_：Tail cut、Self-exclusion
 
 **Export Bundle**：
-由统一导出器基于同一份原始日志生成的五视图派生文件集（`summary`、`transcript`、`user`、`tools`、`usage`），可随时重算，原始日志始终为唯一事实源。
+同一会话的派生文件集，包含 `summary`、`transcript`、`user`、`tools`、`usage` 五种视图中的全部或指定子集。一次导出的所有视图共享同一次读取的日志内容和同一裁剪边界，原始日志始终为唯一事实源。
 _Avoid_：Dump、Snapshot、Archive

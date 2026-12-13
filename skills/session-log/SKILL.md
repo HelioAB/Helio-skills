@@ -1,106 +1,121 @@
 ---
 name: session-log
-description: Parse any coding agent's recorded session log — session overview, readable dialogue, human prompts, tool-call table, token usage, stable five-view export bundle, single-entry JSON, regex search — and let a new session selectively consume an old session's history without importing it wholesale. Use ONLY when the user explicitly invokes session-log by name (e.g. /session-log or $session-log).
+description: Parse, search, and export recorded Claude Code, Codex, or Antigravity sessions, or selectively recover context from a previous session. Use ONLY when the user explicitly invokes session-log by name (e.g. /session-log or $session-log).
 ---
 
 # session-log
 
-A dispatcher: this file holds no parsing logic. It decides which coding agent's session log is wanted, then drives that agent's backend script in `scripts/`; `scripts/export.mjs` adds bundle orchestration on top of the backend. One backend per agent; today those are `claude-code`, `antigravity`, and `codex`. Adding an agent later = one new script + one new entry under "Backends" — nothing else changes.
+A read-only dispatcher for three coding-agent session logs: `claude-code`, `antigravity`, and `codex`. Pick the backend below, then run its standalone script in `scripts/` (zero-dependency Node >= 18) or `scripts/export.mjs` for export bundles.
 
 ## Dispatch
 
 Pick the backend, in this order:
 
-1. The user names the agent — see each backend's aliases.
-2. The session log's storage path matches a backend's location pattern.
-3. The file head matches a backend's schema (Read the first lines yourself).
-4. The locator is `current` (no host named, no path given) — route directly from the active host identity and environment variables:
-   - `$ANTIGRAVITY_CONVERSATION_ID` (or running inside Antigravity CLI/IDE) → `antigravity`
+1. The user names the agent — match backend aliases below.
+2. The log's storage path matches a backend's location pattern.
+3. The file head matches a backend's schema (Read the first few lines).
+4. The locator is `current` (no host named, no path given) — route from the active host environment:
    - `$CLAUDE_CODE_SESSION_ID` (or running inside Claude Code) → `claude-code`
+   - `$ANTIGRAVITY_CONVERSATION_ID` (or running inside Antigravity CLI/IDE) → `antigravity`
    - `$CODEX_THREAD_ID` (or running inside Codex) → `codex`
-5. Nothing matches or still ambiguous — ask, and list the supported agents (`claude-code`, `antigravity`, `codex`).
+5. Nothing matches or an unsupported host is named — tell the user the supported backends are `claude-code`, `antigravity`, and `codex`, and ask which to use.
 
-When the user means the session you are currently in, the locator is `current` — no path to find or type.
+## Current-Session Locator, Trimming & Boundaries
 
-Parses of the current session exclude the current invocation by default: the trailing user turn being served, from its turn-opening prompt or slash command onward. Earlier turns — including earlier `session-log` invocations — remain. The cut is a suffix trim, so retained `#idx` and `L` references still match the raw log; `--include-current` restores the full log. This applies to every command, including `get` and `grep`. Explicit file paths are trimmed only when backed by an env-var session ID match (env-less heuristics fail open).
+- Use `current` as `<locator>` when referring to the active session. Resolution details, heuristic notes, warnings, and trim notices are written to `stderr`.
+- **Current-Turn Suffix Trim**: When reading the current session, all commands (including `get`, `grep`, and `export.mjs`) exclude the **Current Turn** by default — starting from the last real user request to the end of the log. Harness injections, tool results, and sidechain entries do not open a main turn, and whether the current turn's tool call has been written yet does not shift the boundary. If no real user request exists, the full log is kept. Retained `#idx` and `L<line>` references stay unchanged. Pass `--include-current` to include the full log (other filters still apply).
+- **Explicit file paths**: Trimmed only when the file matches an env-ID-backed current session target. Paths resolved only via env-less heuristics or not matching the env ID are not trimmed.
+- **Read-only boundary**: Never write into any agent's session-store directory. In restricted sandboxes, reading another session or host's log directory may hit permission blocks — ask the user to approve read-only execution outside the sandbox rather than copying or modifying log files.
 
-One backend and one session log per invocation. Never write anything into an agent's session-store directory. In restricted sandboxes (such as the Antigravity Windows sandbox), reading another session's or another host's session-store directory may hit sandbox permission blocks — ask the user to approve read-only execution outside the sandbox rather than copying or modifying session files.
+## Command Surface — Identical Across Backends
 
-## Command surface — identical for every backend
+Keep the working directory in the user's project for `current` lookup and default export placement. Replace `<skill-dir>` with the absolute directory containing this `SKILL.md` (keep the quotes so paths with spaces work), and `<script>` with the backend script filename from `## Backends`:
 
-`<invocation> <command> <locator> [options]` (zero-dependency Node ≥ 18 unless the entry says otherwise). Seven commands; a command whose data the agent never records prints `not recorded by <agent>` (with `--json`: `null` + `note`) instead of being absent:
+`node "<skill-dir>/scripts/<script>" <command> <locator> [args] [options]`
 
-- `summary` — one-screen session shape: time range, entry counts, prompts/messages, tool histogram with errors, token totals per model, title (and `forked` parent ID when applicable).
-- `transcript` — the conversation: user text verbatim, assistant text verbatim, `→ tool brief-input` / `← result-size | ERROR msg` lines. `--no-tools` for pure dialogue; `--no-meta` hides harness-injected blocks.
-- `user` — real human prompts only; harness-generated ones tagged or excluded per backend.
-- `tools` — every tool call: event idx, time, name, brief input, result bytes or error text.
+- `summary` — session overview: file stats, session ID (and `forked` parent ID for Codex forks), time range, entry/turn counts, tool histogram with errors, token totals per model, title/compact summaries.
+- `transcript` — readable dialogue (`user`, `assistant`, `→ tool` / `← result`). Use `--no-tools` for dialogue only and `--no-meta` to hide harness-injected blocks.
+- `user` — real human prompts only, excluding meta and command wrappers (`--full` prints full text instead of previews).
+- `tools` — paired tool calls with event idx, time, name, brief input, and result bytes or error.
 - `usage` — per-assistant-message token counts plus totals.
-- `get <ref>` — full JSON of one entry. Event idx is the only ref form every backend guarantees.
-- `grep <pattern>` — regex across user/assistant text and tool inputs/results, one line per matching event, the match wrapped in `⟦⟧`. `-i` for case-insensitive.
+- `get <ref>` — single JSON object for one entry (`<ref>` is event `#idx` everywhere; `L<line>` is also supported, and `claude-code` also accepts uuid prefixes).
+- `grep <pattern>` — regex search across dialogue and tool I/O, one line per matching event (`⟦match⟧`). `-i` for case-insensitive.
 
-Common options: `--json` (NDJSON per record; `summary` emits one object), `--max-len <n>` (preview truncation across `user`/`tools`/`transcript`; per-view defaults 100/120/240 when unset), `--include-current` (parse the current invocation too; current-session only), `-i`. Event `#idx` is the stable ordinal within that session log; every command shows the same numbering, so an idx seen anywhere works as a `get` ref.
+Common options:
+
+- `--json` — **NDJSON** (one JSON object per visible record on `stdout`, no decorative separators or hidden-count footers; empty result prints nothing) for `transcript`, `user`, `tools`, `usage`, and `grep`. For `transcript --json`, all transcript filters (`--only`, `--sidechain`, `--no-meta`, `--no-cmd`, `--no-tools`, `--thinking`) apply; `--no-tools` hides both tool calls and results while keeping dialogue text in the same event. `summary --json` outputs a **single JSON object**; `get` always outputs a **single JSON object**.
+- `--max-len <n>` — text preview limits default to 100 for `user` and `tools` input, 120 for `tools` errors, and 240 for `transcript` tool inputs, errors, thinking and compact summaries. This flag does not limit dialogue, `user --full` or JSON output.
+- `--include-current` — disable default Current-Turn Suffix Trim for the current session.
+- `--thinking`, `--no-tools`, `--no-meta`, `--only <roles>`, `--full`, `-i`.
+
+Event `#idx` is stable within a session log across all commands (filtering never renumbers events), so any `#idx` can be passed to `get <idx>`.
 
 ## Backends
 
 ### claude-code
 
-- Invocation: `node scripts/claude-code.mjs <command> <locator> [options]`
-- Locator: path of one session file, or `current` for the session you are in — resolved from `$CLAUDE_CODE_SESSION_ID` to `${CLAUDE_CONFIG_DIR:-~/.claude}/projects/<munged-cwd>/<id>.jsonl`, with a freshness cross-check against the directory's newest file, an id search across project dirs when that path is missing, and a newest-file heuristic when the env var is absent; the resolution note goes to stderr.
-- Stored at `~/.claude/projects/<munged-cwd>/<session-id>.jsonl` (Windows: `%USERPROFILE%\.claude\projects\...`). To find any other session, list that directory yourself (newest first), then confirm with the user.
-- Recognized by: the path pattern above, or a file head of JSON lines carrying `"type":"user"|"assistant"|"summary"`, `message.id`, `sessionId`, `cwd`.
-- Aliases: `claude code`, `claude-code`, `claude`, `cc`.
-- Extras beyond the surface: `--sidechain` (subagent entries, hidden by default), `--thinking`, `--only <roles>`, `--no-meta` (hide harness-injected `[meta]` skill bodies; command entries stay), `--no-cmd` (hide `[cmd]` command entries), `--full`; `get` also accepts `L<line>` and uuid prefix; grep also searches @-mentioned attachment bodies and compact-summary text; result sizes are UTF-8 bytes.
-- Format notes: assistant turns arrive as several jsonl lines sharing one `message.id` — merged into one message; every `tool_use` block is paired with its `tool_result`; bookkeeping entries (`mode`, `ai-title`, `file-history-snapshot`, …) are skipped; `type:"summary"` entries (compaction summaries, session-continuation chains) appear as `[compact-summary]` events, and `summary` reports their leaf uuids.
+- **Script**: `claude-code.mjs`
+- **Aliases**: `claude-code`, `claude code`, `claude`, `cc`
+- **Storage**: `${CLAUDE_CONFIG_DIR:-~/.claude}/projects/<munged-cwd>/<session-id>.jsonl` (Windows: `%USERPROFILE%\.claude\projects\...`)
+- **Recognized by**: path pattern above, or JSONL head with `"type":"user"|"assistant"|"summary"`, `message.id`, `sessionId`, `cwd`.
+- **`current` locator**: Exact match on `$CLAUDE_CODE_SESSION_ID` first (project dir, then search across project dirs). If `$CLAUDE_CODE_SESSION_ID` is set but no matching file exists, exits nonzero without switching to another session. Only when `$CLAUDE_CODE_SESSION_ID` is unset does it fall back to the newest `.jsonl` in the munged-cwd project dir (noted on `stderr`).
+- **`--resume` / `--continue` limitation**: After resuming session B, if `$CLAUDE_CODE_SESSION_ID` still holds session A's ID, `current` still reads A. Pass B's explicit file path instead; it will not be trimmed (includes B's trailing turn).
+- **Extras**: `--sidechain` (include subagent entries, hidden by default), `--no-cmd` (hide `[cmd]` slash-command entries), `get` also accepts `L<line>` and uuid prefix.
 
 ### antigravity
 
-- Invocation: `node scripts/antigravity.mjs <command> <locator> [options]`
-- Locator: path of a transcript `.jsonl` file, a conversation directory, or `current` — resolved from `$ANTIGRAVITY_APP_DATA_DIR` and `$ANTIGRAVITY_CONVERSATION_ID` to `<appDataDir>/brain/<id>/.system_generated/logs/transcript_full.jsonl` (falling back to `transcript.jsonl` when missing); when env vars are absent, scans `~/.gemini/antigravity-cli/brain` and `~/.gemini/antigravity/brain` for the newest transcript by mtime; the resolution note goes to stderr. Direct file paths are read as given.
-- Stored at `~/.gemini/antigravity-cli/brain/<conversation-id>/.system_generated/logs/transcript_full.jsonl` (CLI) or `~/.gemini/antigravity/brain/<conversation-id>/.system_generated/logs/transcript_full.jsonl` (IDE) — Windows: `%USERPROFILE%\.gemini\antigravity-cli\brain\...` and `%USERPROFILE%\.gemini\antigravity\brain\...`.
-- Recognized by: the path patterns above, or a file head of JSON lines carrying `"step_index"`, `"type":"USER_INPUT"|"PLANNER_RESPONSE"|"GENERIC"`, `"created_at"`.
-- Aliases: `antigravity`, `agy`.
-- Extras beyond the surface: `--thinking`, `--no-tools`, `--no-meta` (hide harness-injected `<ADDITIONAL_METADATA>` / `<USER_SETTINGS_CHANGE>` `[meta]` blocks in `transcript`), `--only <roles>`, `--full`; `get` also accepts `L<line>`.
-- Format notes: `USER_INPUT` splits `<USER_REQUEST>` (real human prompt, shown in `user`) from `<ADDITIONAL_METADATA>` / `<USER_SETTINGS_CHANGE>` (tagged `[meta]` in `transcript`, excluded from `user`); `PLANNER_RESPONSE.tool_calls` are paired sequentially with the following `GENERIC` steps, treating non-`DONE` status and non-zero exit codes (`Command exited with code N` / `Process exited with code N`) as errors; tokens aggregate `input_tokens`, `cache_read_tokens`, and `output_tokens` per `model`.
-- Sandbox note: read-only; accessing another conversation or another host's logs from a restricted sandbox may require user approval to run outside the sandbox.
+- **Script**: `antigravity.mjs`
+- **Aliases**: `antigravity`, `agy`
+- **Storage**: `~/.gemini/antigravity-cli/brain/<conversation-id>/.system_generated/logs/transcript_full.jsonl` (CLI) or `~/.gemini/antigravity/brain/<conversation-id>/.system_generated/logs/transcript_full.jsonl` (IDE) (Windows: `%USERPROFILE%\.gemini\...`). Accepts a transcript file or a conversation directory as `<locator>`.
+- **Recognized by**: path pattern above, or JSONL head with `"step_index"`, `"type":"USER_INPUT"|"PLANNER_RESPONSE"|"GENERIC"`, `"created_at"`.
+- **`current` locator**: Resolves `$ANTIGRAVITY_APP_DATA_DIR/brain/$ANTIGRAVITY_CONVERSATION_ID/.../transcript_full.jsonl` (falling back to `transcript.jsonl`). When env vars are absent, picks the newest transcript across CLI and IDE brain dirs (noted on `stderr`).
+- **Extras**: `get` also accepts `L<line>`.
 
 ### codex
 
-- Invocation: `node scripts/codex.mjs <command> <locator> [options]`
-- Locator: path of one `rollout-*.jsonl` file, or `current` — resolved from `$CODEX_THREAD_ID` to `${CODEX_HOME:-~/.codex}/sessions/YYYY/MM/DD/rollout-*-<id>.jsonl`; when `$CODEX_THREAD_ID` is absent, scans recent date directories for the newest non-`tui_side_chat` file whose `session_meta.payload.cwd` matches `process.cwd()`; the resolution note goes to stderr.
-- Stored at `${CODEX_HOME:-~/.codex}/sessions/YYYY/MM/DD/rollout-*.jsonl` (Windows: `%USERPROFILE%\.codex\sessions\...`).
-- Recognized by: the path pattern above, or a file head of JSON lines carrying `"type":"session_meta"|"turn_context"|"response_item"|"token_usage_record"`.
-- Aliases: `codex`, `codex-cli`.
-- Extras beyond the surface: `--thinking`, `--no-tools`, `--no-meta` (hide `developer` and harness-injected `[meta]` blocks in `transcript`), `--only <roles>`, `--full`; `get` also accepts `L<line>`.
-- Format notes: single-file parse only — forked or side-chat logs with `forked_from_id` are never stitched to parent threads, and `summary` explicitly reports `forked_from_id`. `response_item` is the primary source of truth for dialogue and tool calls (`event_msg.item_completed` is ignored to avoid double-counting); `turn_context` tracks active `model`; real human prompts require `role:"user"` with `"user.text"` in `content_item_kinds` (or non-injection fallback), excluding `developer`, `agents_md.instructions`, `environments.environment_context`, and `skills.selected_skill_instructions` from `user`; `function_call` / `function_call_output` pair by `call_id` with non-zero exit-code error detection; `token_usage_record.payload.usage` maps `cached_input_tokens` → `cache_read`, `cache_write_input_tokens` → `cache_create`, and uses `output_tokens` directly without double-counting `reasoning_output_tokens`.
-- Sandbox note: read-only; accessing `~/.codex/sessions` from another host's restricted sandbox may require user approval to run outside the sandbox.
+- **Script**: `codex.mjs`
+- **Aliases**: `codex`, `codex-cli`
+- **Storage**: `${CODEX_HOME:-~/.codex}/sessions/YYYY/MM/DD/rollout-*.jsonl` (Windows: `%USERPROFILE%\.codex\sessions\...`)
+- **Recognized by**: path pattern above, or JSONL head with `"type":"session_meta"|"turn_context"|"response_item"|"token_usage_record"`.
+- **`current` locator**: Matches `$CODEX_THREAD_ID` to `rollout-*-<id>.jsonl`. When unset, picks the newest non-`tui_side_chat` rollout whose `cwd` matches `process.cwd()` (noted on `stderr`).
+- **Extras**: Single-file parse only (forked logs report `forked_from_id` in `summary` without stitching parent threads); `get` also accepts `L<line>`.
 
-## Evaluation flow — analyzing a recorded session
+## Evaluation Flow — Analyzing a Recorded Session
 
-1. `summary` — how big, how many turns, which tools, what cost.
-2. `user` — what the human actually asked, and where they intervened.
-3. `transcript --no-tools --no-meta` — the dialogue itself; harness-injected `[meta]` blocks skipped, command entries kept; add `--thinking` if the reasoning matters.
-4. `tools` / `usage` — behavioral fingerprint (what it read/wrote/asked) and token spend.
-5. `grep <term>` — every place the term surfaced: prompts, attachments, tool I/O.
+1. `summary` — size, turns, tools, errors, token spend.
+2. `user` — real human prompts and interventions.
+3. `transcript --no-tools --no-meta` — readable dialogue (add `--thinking` if reasoning matters).
+4. `tools` / `usage` — tool behavior and per-turn token usage.
+5. `grep <pattern>` — pinpoint every mention across prompts, replies, and tool I/O, then `get <idx>` for full detail.
 
-## Export flow — stable parse files
+## Export Flow — Single-Read Export Bundle
 
-When the user asks to parse a session and write the result to a directory, run the dispatcher-level exporter once; do not assemble the bundle by hand:
+Run the exporter once from the user's project directory instead of assembling views manually. Unlike per-backend query commands (`<script> <command> <locator> [args] [options]`), `export.mjs` takes `<backend> <locator>` with no `<command>`:
 
-`node scripts/export.mjs <backend> <locator> --out <dir>`
+`node "<skill-dir>/scripts/export.mjs" <backend> <locator> [--out <dir>] [--views summary,transcript,user,tools,usage] [--include-current]`
 
-`<backend>` is explicit (`claude-code`, `antigravity`, `codex`, or any of their aliases). It writes the canonical five views — `<uuid8>-summary.md`, `<uuid8>-transcript.md` (dialogue with `--no-tools --no-meta`), `<uuid8>-user.md`, `<uuid8>-tools.md`, `<uuid8>-usage.md` — creating `<dir>` and overwriting same-name files (derivatives are regenerable). `<dir>` defaults to `<project-root>/session-logs/`; project root is the git toplevel of the consuming session's cwd (the cwd itself when not a repo). `--views summary,transcript` narrows the bundle when the user names specific views; `--include-current` passes through to every view.
+- `<backend>` is explicit (`claude-code`, `antigravity`, `codex`, or any alias).
+- **Single-read guarantee**: Resolves `<locator>`, reads the source `.jsonl`, determines file attribution, and computes the trim boundary **once** per invocation; all selected views render from that same snapshot.
+- **Output layout**: Defaults to `<project-root>/session-logs/` (git toplevel of cwd, or cwd when not a repo). Writes flat `<prefix>-<view>.md` files (`transcript` uses `--no-tools --no-meta`).
+- **File `<prefix>`**:
+  - Unique session ID → full session ID (`<session-id>-<view>.md`).
+  - No session ID → stable hash of the normalized log path (`path-<hash>-<view>.md`); unchanged when appending or using equivalent paths, changes if the log file is moved.
+  - Multiple ambiguous session IDs → rejected before writing with nonzero exit and explanation on `stderr`, leaving existing files untouched.
+- **Updates & legacy files**: Reruns overwrite only the selected views for that session; other sessions, unselected views, and pre-existing 8-character short-name files are left untouched.
+- **Streams**: `stdout` lists written file paths (one per line); `stderr` keeps locator, heuristic, and trim diagnostics even on success.
 
-A current-session export ends at the last turn before the request: the invocation turn is excluded by default (see above), so the files never contain their own production.
+## Import Flow — Selectively Recovering an Old Session
 
-## Import flow — continuing an old session in a new one
+Never dump a full session log into context. Pull only what you need (no Unix-only tools required — use the equivalent tools available in your shell):
 
-Never feed a whole session log into context: a session big enough to have been compacted will compact the importer too. Treat the parse as a random-access store and pull layers on demand:
+1. Run `summary` on the old log (small). If it reports compact summaries, run `transcript <locator> --only compact-summary --json` to find their event indices.
+2. Export needed views (or a subset with `--views`) to `<project-root>/session-logs/`:
+   `node "<skill-dir>/scripts/export.mjs" <backend> <old-session>.jsonl --views summary,transcript,user`
+   (When first creating `session-logs/`, suggest adding it to `.gitignore` — derivatives are regenerable.)
+3. Read/Grep only the needed windows from `<prefix>-<view>.md`, or run `grep <pattern>` to locate relevant events.
+4. For `stdout` queries (such as `transcript --json` or `user --json`, where diagnostics go to `stderr` and do not enter `stdout` pipes or counts), distinguish three selective-recovery operations using your shell's native tools:
+   - **Slice leading or trailing output** (keep only the first/last `N` records): POSIX Shell `head -n <N>` / `tail -n <N>`, PowerShell `Select-Object -First <N>` / `Select-Object -Last <N>`, or an equivalent tool in your environment.
+   - **Count output lines** (measure `stdout` record volume before reading): POSIX Shell `wc -l`, PowerShell `(Measure-Object -Line).Lines`, or an equivalent tool.
+   - **Fetch full entries by original event `#idx`**: take `idx` from the sliced or matched records and run `get <locator> <idx>` to pull only those specific entries into context.
 
-1. Run `summary` and read it — it is small. If it reports compact summaries, `get <idx>` those events early: a compact summary is the densest form of the compacted past.
-2. Redirect the slice you need to a file:
-   `node scripts/<backend>.mjs transcript --no-tools <session>.jsonl > <target>`
-   Default `<target>`: `<project-root>/session-logs/<uuid8>-<view>.md` — project root is the git toplevel of the consuming session's cwd (the cwd itself when not a repo); create the dir if missing. A directory the user names wins for that session only — remembered in conversation, no persisted state. A temp file is fine only for scratch the user will never reference. When you first create `session-logs/`, suggest adding it to .gitignore: derivatives are regenerable from the source log.
-3. The consuming session then Reads/Greps that file with offset/limit — only the needed window enters its context. `user`, `tools`, `usage`, `grep` produce the other slices the same way.
-4. For stdout, pipe through `tail` / `head` / `wc -l` instead of reading everything.
-
-The session log itself (`.jsonl`) stays the complete record; parsed files are disposable derivatives.
+The source `.jsonl` remains the single source of truth; exported `.md` files are disposable derivatives.

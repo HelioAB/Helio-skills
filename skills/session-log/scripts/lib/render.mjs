@@ -45,6 +45,10 @@ export function visible(ev, opts) {
   return true;
 }
 
+function isUserPrompt(ev) {
+  return ev.kind === 'user' && !ev.isCommand && !ev.isMeta;
+}
+
 export function sumUsage(list) {
   const t = { msgs: 0, input: 0, cacheRead: 0, cacheCreate: 0, output: 0 };
   for (const g of list) {
@@ -67,41 +71,60 @@ function roleKey(ev) {
   return ev.kind;
 }
 
-function printEvent(ev, opts, tools) {
+function makeWriter() {
+  const out = [];
+  const err = [];
+  return {
+    log: (s = '') => out.push(String(s)),
+    warn: (s = '') => err.push(String(s)),
+    result: () => ({
+      out: out.length ? out.join('\n') + '\n' : '',
+      err: err.length ? err.join('\n') + '\n' : '',
+    }),
+  };
+}
+
+function flushResult(res) {
+  if (res.out) process.stdout.write(res.out);
+  if (res.err) process.stderr.write(res.err);
+}
+
+function printEvent(ev, opts, tools, log) {
   const ml = opts.maxLen ?? 240;
   if (ev.kind === 'user') {
-    console.log(header(ev));
-    console.log(ev.text);
-    console.log();
+    log(header(ev));
+    log(ev.text);
+    log();
   } else if (ev.kind === 'assistant') {
     const lineRef = ev.lineLast != null ? `L${ev.line}-${ev.lineLast}` : `L${ev.line}`;
-    console.log(header(ev, lineRef));
+    log(header(ev, lineRef));
     for (const b of ev.blocks) {
-      if (b.type === 'text' && b.text) console.log(b.text);
+      if (b.type === 'text' && b.text) log(b.text);
       else if (b.type === 'thinking' && opts.thinking)
-        console.log(`  [thinking] ${trunc(oneLine(b.thinking), ml)}`);
+        log(`  [thinking] ${trunc(oneLine(b.thinking), ml)}`);
       else if (b.type === 'tool_use' && !opts.noTools) {
-        console.log(`  → ${b.name}  ${trunc(oneLine(toolBrief(b.input)), ml)}`);
+        log(`  → ${b.name}  ${trunc(oneLine(toolBrief(b.input)), ml)}`);
         const p = tools.get(b.id);
-        if (p?.result) {
-          const r = p.result;
-          if (r.isError) console.log(`  ← ERROR ${trunc(oneLine(r.text.replace(/^<tool_use_error>\s*/, '')), ml)}`);
-          else if (r.text) console.log(`  ← ${fmtBytes(Buffer.byteLength(r.text))}`);
-        } else if (!opts.noTools) console.log('  ← (no result)');
+        const r = p?.result && visible(p.result, opts) ? p.result : null;
+        if (r) {
+          if (r.isError) log(`  ← ERROR ${trunc(oneLine(r.text.replace(/^<tool_use_error>\s*/, '')), ml)}`);
+          else if (r.text) log(`  ← ${fmtBytes(Buffer.byteLength(r.text))}`);
+        } else if (!opts.noTools) log('  ← (no result)');
       }
     }
-    console.log();
+    log();
   } else if (ev.kind === 'attachment') {
-    console.log(header(ev, `${ev.sub}${ev.name ? ` · ${ev.name}` : ''}${ev.body ? ` · ${fmtBytes(Buffer.byteLength(ev.body))} body` : ''}`));
-    console.log();
+    log(header(ev, `${ev.sub}${ev.name ? ` · ${ev.name}` : ''}${ev.body ? ` · ${fmtBytes(Buffer.byteLength(ev.body))} body` : ''}`));
+    log();
   } else if (ev.kind === 'compact-summary') {
-    console.log(header(ev, ev.leafUuid ? `continues ${String(ev.leafUuid).slice(0, 8)}` : ''));
-    console.log(trunc(oneLine(ev.text), ml));
-    console.log();
+    log(header(ev, ev.leafUuid ? `continues ${String(ev.leafUuid).slice(0, 8)}` : ''));
+    log(trunc(oneLine(ev.text), ml));
+    log();
   }
 }
 
-export function cmdSummary(view, file, opts, extractSummaryMeta) {
+export function renderSummary(view, file, opts, extractSummaryMeta) {
+  const w = makeWriter();
   const { raw, entries, all, rawLineCount, events } = view;
   const meta = extractSummaryMeta({ raw, entries, all, events, file });
 
@@ -119,7 +142,7 @@ export function cmdSummary(view, file, opts, extractSummaryMeta) {
   const forkedFromId = meta.forkedFromId || null;
 
   const shown = events.filter((ev) => visible(ev, opts));
-  const prompts = shown.filter((e) => e.kind === 'user' && !e.isCommand && !e.isMeta);
+  const prompts = shown.filter(isUserPrompt);
   const cmds = shown.filter((e) => e.kind === 'user' && (e.isCommand || e.isMeta));
   const assistants = shown.filter((e) => e.kind === 'assistant');
   const sideHidden = events.filter((e) => e.sidechain).length;
@@ -181,11 +204,11 @@ export function cmdSummary(view, file, opts, extractSummaryMeta) {
   };
 
   if (opts.json) {
-    console.log(JSON.stringify(out));
-    return;
+    w.log(JSON.stringify(out));
+    return w.result();
   }
 
-  const kv = (k, v) => console.log(`${k.padEnd(8)}${v}`);
+  const kv = (k, v) => w.log(`${k.padEnd(8)}${v}`);
   const { bytes, lines } = out.file;
   kv('file', `${file} (${fmtBytes(bytes)}, ${lines} lines${parseErrors ? `, ${parseErrors} parse errors` : ''})`);
   kv('session', sessionIds.join(', ') || '?');
@@ -206,11 +229,113 @@ export function cmdSummary(view, file, opts, extractSummaryMeta) {
   for (const [m, u] of Object.entries(byModel)) {
     kv('tokens', `${m}: ${u.msgs} msgs · in ${fmtTok(u.input)} · cache-read ${fmtTok(u.cacheRead)} · cache-create ${fmtTok(u.cacheCreate)} · out ${fmtTok(u.output)}`);
   }
+  return w.result();
 }
 
-export function cmdTranscript(view, opts) {
+export function cmdSummary(view, file, opts, extractSummaryMeta) {
+  flushResult(renderSummary(view, file, opts, extractSummaryMeta));
+}
+
+function formatEventJson(ev, opts, tools) {
+  if (ev.kind === 'parse-error') {
+    return {
+      idx: ev.idx,
+      kind: ev.kind,
+      line: ev.line,
+      ts: ev.ts,
+      sidechain: !!ev.sidechain,
+      error: ev.error,
+    };
+  }
+  if (ev.kind === 'user') {
+    const obj = {
+      idx: ev.idx,
+      kind: ev.kind,
+      line: ev.line,
+      ts: ev.ts,
+      sidechain: !!ev.sidechain,
+      isMeta: !!ev.isMeta,
+      isCommand: !!ev.isCommand,
+      text: ev.text,
+    };
+    if (ev.uuid !== undefined) obj.uuid = ev.uuid;
+    return obj;
+  }
+  if (ev.kind === 'assistant') {
+    const blocks = [];
+    for (const b of ev.blocks) {
+      if (b.type === 'text' && b.text) {
+        blocks.push({ type: 'text', text: b.text });
+      } else if (b.type === 'thinking' && opts.thinking) {
+        blocks.push({ type: 'thinking', thinking: b.thinking });
+      } else if (b.type === 'tool_use' && !opts.noTools) {
+        const p = tools.get(b.id);
+        const r = p?.result && visible(p.result, opts) ? p.result : null;
+        blocks.push({
+          type: 'tool_use',
+          id: b.id,
+          name: b.name,
+          input: b.input,
+          result: r
+            ? {
+                idx: r.idx,
+                line: r.line,
+                ts: r.ts,
+                isError: !!r.isError,
+                text: r.text,
+                bytes: Buffer.byteLength(r.text || ''),
+              }
+            : null,
+        });
+      }
+    }
+    const obj = {
+      idx: ev.idx,
+      kind: ev.kind,
+      line: ev.line,
+      ts: ev.ts,
+      sidechain: !!ev.sidechain,
+      model: ev.model ?? null,
+      blocks,
+    };
+    if (ev.lineLast != null) obj.lineLast = ev.lineLast;
+    if (ev.uuid !== undefined) obj.uuid = ev.uuid;
+    return obj;
+  }
+  if (ev.kind === 'attachment') {
+    const obj = {
+      idx: ev.idx,
+      kind: ev.kind,
+      line: ev.line,
+      ts: ev.ts,
+      sidechain: !!ev.sidechain,
+      sub: ev.sub,
+      name: ev.name,
+      body: ev.body,
+    };
+    if (ev.uuid !== undefined) obj.uuid = ev.uuid;
+    return obj;
+  }
+  if (ev.kind === 'compact-summary') {
+    const obj = {
+      idx: ev.idx,
+      kind: ev.kind,
+      line: ev.line,
+      ts: ev.ts,
+      sidechain: !!ev.sidechain,
+      leafUuid: ev.leafUuid ?? null,
+      text: ev.text,
+    };
+    if (ev.uuid !== undefined) obj.uuid = ev.uuid;
+    return obj;
+  }
+  return null;
+}
+
+export function renderTranscript(view, opts) {
+  const w = makeWriter();
   const { events } = view;
-  const tools = pairTools(events);
+  const tools = pairTools(events.filter((ev) => visible(ev, opts)));
   const only = new Set(
     (opts.only || 'user,assistant,compact-summary').split(',').map((s) => s.trim()).filter(Boolean)
   );
@@ -219,39 +344,61 @@ export function cmdTranscript(view, opts) {
   let hiddenCmd = 0;
   for (const ev of events) {
     if (ev.sidechain && !opts.sidechain) { hiddenSide++; continue; }
-    if (ev.kind === 'parse-error') { console.log(header(ev, `PARSE ERROR: ${ev.error}`)); continue; }
+    if (ev.kind === 'parse-error') {
+      if (opts.json) w.log(JSON.stringify(formatEventJson(ev, opts, tools)));
+      else w.log(header(ev, `PARSE ERROR: ${ev.error}`));
+      continue;
+    }
     if (!only.has(roleKey(ev))) continue;
     if (opts.noMeta && ev.kind === 'user' && ev.isMeta) { hiddenMeta++; continue; }
     if (opts.noCmd && ev.kind === 'user' && ev.isCommand) { hiddenCmd++; continue; }
-    printEvent(ev, opts, tools);
+    if (opts.json) {
+      const rec = formatEventJson(ev, opts, tools);
+      if (rec) w.log(JSON.stringify(rec));
+    } else {
+      printEvent(ev, opts, tools, w.log);
+    }
   }
-  if (hiddenSide) console.log(`\n(${hiddenSide} sidechain events hidden — use --sidechain)`);
-  if (hiddenMeta) console.log(`(${hiddenMeta} meta entries hidden — remove --no-meta to show)`);
-  if (hiddenCmd) console.log(`(${hiddenCmd} command entries hidden — remove --no-cmd to show)`);
+  if (!opts.json) {
+    if (hiddenSide) w.log(`\n(${hiddenSide} sidechain events hidden — use --sidechain)`);
+    if (hiddenMeta) w.log(`(${hiddenMeta} meta entries hidden — remove --no-meta to show)`);
+    if (hiddenCmd) w.log(`(${hiddenCmd} command entries hidden — remove --no-cmd to show)`);
+  }
+  return w.result();
+}
+
+export function cmdTranscript(view, opts) {
+  flushResult(renderTranscript(view, opts));
+}
+
+export function renderUser(view, opts) {
+  const w = makeWriter();
+  const { events } = view;
+  for (const ev of events) {
+    if (!isUserPrompt(ev) || !visible(ev, opts)) continue;
+    const tags = ev.sidechain ? ['side'] : [];
+    if (opts.json) {
+      w.log(JSON.stringify({ idx: ev.idx, ts: ev.ts, tags, text: ev.text }));
+    } else if (opts.full) {
+      w.log(header(ev));
+      w.log(ev.text);
+      w.log();
+    } else {
+      const t = tags.length ? ` [${tags.join(',')}]` : '';
+      w.log(`#${String(ev.idx).padEnd(5)} ${fmtTs(ev.ts)} ${trunc(oneLine(ev.text), opts.maxLen ?? 100)}${t}`);
+    }
+  }
+  return w.result();
 }
 
 export function cmdUser(view, opts) {
-  const { events } = view;
-  for (const ev of events) {
-    if (ev.kind !== 'user' || !visible(ev, opts)) continue;
-    if (opts.hideMetaInUser && ev.isMeta) continue;
-    const tags = [ev.sidechain && 'side', ev.isMeta && 'meta', ev.isCommand && 'cmd'].filter(Boolean);
-    if (opts.json) {
-      console.log(JSON.stringify({ idx: ev.idx, ts: ev.ts, tags, text: ev.text }));
-    } else if (opts.full) {
-      console.log(header(ev));
-      console.log(ev.text);
-      console.log();
-    } else {
-      const t = tags.length ? ` [${tags.join(',')}]` : '';
-      console.log(`#${String(ev.idx).padEnd(5)} ${fmtTs(ev.ts)} ${trunc(oneLine(ev.text), opts.maxLen ?? 100)}${t}`);
-    }
-  }
+  flushResult(renderUser(view, opts));
 }
 
-export function cmdTools(view, opts) {
+export function renderTools(view, opts) {
+  const w = makeWriter();
   const { events } = view;
-  const tools = pairTools(events);
+  const tools = pairTools(events.filter((ev) => visible(ev, opts)));
   const rows = [];
   for (const [id, p] of tools) {
     const ev = p.call;
@@ -271,42 +418,54 @@ export function cmdTools(view, opts) {
   }
   rows.sort((a, b) => a.idx - b.idx);
   if (opts.json) {
-    for (const r of rows) console.log(JSON.stringify(r));
-    return;
+    for (const r of rows) w.log(JSON.stringify(r));
+    return w.result();
   }
   for (const r of rows) {
     const status = !r.hasResult ? '(no result)'
       : r.isError ? `ERROR ${trunc(oneLine(String(r.errorText).replace(/^<tool_use_error>\s*/, '')), opts.maxLen ?? 120)}`
       : r.resultBytes == null ? '' : fmtBytes(r.resultBytes);
-    console.log(
+    w.log(
       `#${String(r.idx).padEnd(5)} ${fmtTs(r.ts)} ${r.name.padEnd(12)} ${trunc(oneLine(r.input), opts.maxLen ?? 100)}`
     );
-    console.log(`${' '.repeat(21)}← ${status}`);
+    w.log(`${' '.repeat(21)}← ${status}`);
   }
-  console.log(`\ntotal: ${rows.length} calls, ${rows.filter((r) => r.isError).length} errors`);
+  w.log(`\ntotal: ${rows.length} calls, ${rows.filter((r) => r.isError).length} errors`);
+  return w.result();
 }
 
-export function cmdUsage(view, opts) {
+export function cmdTools(view, opts) {
+  flushResult(renderTools(view, opts));
+}
+
+export function renderUsage(view, opts) {
+  const w = makeWriter();
   const { events } = view;
   const assistants = events.filter((e) => e.kind === 'assistant' && visible(e, opts));
   if (opts.json) {
     for (const g of assistants)
-      console.log(JSON.stringify({ idx: g.idx, ts: g.ts, model: g.model, usage: g.usage }));
-    return;
+      w.log(JSON.stringify({ idx: g.idx, ts: g.ts, model: g.model, usage: g.usage }));
+    return w.result();
   }
   for (const g of assistants) {
     const u = g.usage || {};
-    console.log(
+    w.log(
       `#${String(g.idx).padEnd(5)} ${fmtTs(g.ts)} ${(g.model || '?').padEnd(10)} in ${num(u.input_tokens)} · cache-r ${num(u.cache_read_input_tokens)} · out ${num(u.output_tokens)}`
     );
   }
   const t = sumUsage(assistants);
-  console.log(
+  w.log(
     `\ntotal: ${t.msgs} msgs · input ${fmtTok(t.input)} · cache-read ${fmtTok(t.cacheRead)} · cache-create ${fmtTok(t.cacheCreate)} · output ${fmtTok(t.output)}`
   );
+  return w.result();
 }
 
-export function cmdGet(view, ref, opts) {
+export function cmdUsage(view, opts) {
+  flushResult(renderUsage(view, opts));
+}
+
+export function renderGet(view, ref, opts) {
+  const w = makeWriter();
   const { entries, events } = view;
   let ev = null;
   let rawEntry = null;
@@ -324,15 +483,21 @@ export function cmdGet(view, ref, opts) {
     if (!ev && !rawEntry) die(`no uuid matching prefix "${ref}"`);
   }
   if (rawEntry) {
-    console.log(JSON.stringify(rawEntry, null, 2));
-    return;
+    w.log(JSON.stringify(rawEntry, null, 2));
+    return w.result();
   }
   const out = { ...ev };
   delete out.call;
-  console.log(JSON.stringify(out, null, 2));
+  w.log(JSON.stringify(out, null, 2));
+  return w.result();
 }
 
-export function cmdGrep(view, pattern, opts) {
+export function cmdGet(view, ref, opts) {
+  flushResult(renderGet(view, ref, opts));
+}
+
+export function renderGrep(view, pattern, opts) {
+  const w = makeWriter();
   let re;
   try {
     re = new RegExp(pattern, opts.i ? 'gi' : 'g');
@@ -364,11 +529,33 @@ export function cmdGrep(view, pattern, opts) {
         oneLine(s.slice(Math.max(0, at - 40), at)) +
         '⟦' + oneLine(m[0]) + '⟧' +
         oneLine(s.slice(at + m[0].length, at + m[0].length + 80));
-      if (opts.json) console.log(JSON.stringify({ idx: ev.idx, ts: ev.ts, kind: ev.kind, text: ctx }));
-      else console.log(`#${String(ev.idx).padEnd(5)} ${ev.kind.padEnd(11)} ${ctx}`);
+      if (opts.json) w.log(JSON.stringify({ idx: ev.idx, ts: ev.ts, kind: ev.kind, text: ctx }));
+      else w.log(`#${String(ev.idx).padEnd(5)} ${ev.kind.padEnd(11)} ${ctx}`);
       hits++;
       break; // one line per event
     }
   }
-  if (!hits) console.error('(no matches)');
+  if (!hits) w.warn('(no matches)');
+  return w.result();
+}
+
+export function cmdGrep(view, pattern, opts) {
+  flushResult(renderGrep(view, pattern, opts));
+}
+
+export function renderView(view, command, file, opts, extractSummaryMeta) {
+  switch (command) {
+    case 'summary':
+      return renderSummary(view, file, opts, extractSummaryMeta);
+    case 'transcript':
+      return renderTranscript(view, opts);
+    case 'user':
+      return renderUser(view, opts);
+    case 'tools':
+      return renderTools(view, opts);
+    case 'usage':
+      return renderUsage(view, opts);
+    default:
+      die(`unknown view "${command}"`);
+  }
 }

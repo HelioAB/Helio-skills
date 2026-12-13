@@ -1,32 +1,36 @@
 #!/usr/bin/env node
 // export — dispatcher-level bundle exporter for session-log backends.
-// Runs a backend's canonical views and writes <out>/<uuid8>-<view>.md.
+// Resolves and reads the target session log once, determines file attribution
+// from that single read, and renders all selected views from the same trimmed view.
 // Zero dependencies, Node >= 18. Usage overview: run with --help.
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { die } from './lib/format.mjs';
+import { isMainModule, loadSessionView, renderSessionView } from './lib/cli.mjs';
+import { backend as claudeCodeBackend } from './claude-code.mjs';
+import { backend as antigravityBackend } from './antigravity.mjs';
+import { backend as codexBackend } from './codex.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-
-// One entry per backend. A backend stays print-only; bundle orchestration,
-// naming, and transcript rendering live here.
+// One entry per backend. Bundle orchestration, naming, and shared-read
+// rendering live here while each backend keeps its standalone CLI.
 const BACKENDS = {
   'claude-code': {
     aliases: ['claude-code', 'claude code', 'claude', 'cc'],
-    script: path.join(HERE, 'claude-code.mjs'),
-    transcriptFlags: ['--no-tools', '--no-meta'],
+    backend: claudeCodeBackend,
+    transcriptOpts: { noTools: true, noMeta: true },
   },
   antigravity: {
     aliases: ['antigravity', 'agy'],
-    script: path.join(HERE, 'antigravity.mjs'),
-    transcriptFlags: ['--no-tools', '--no-meta'],
+    backend: antigravityBackend,
+    transcriptOpts: { noTools: true, noMeta: true },
   },
   codex: {
     aliases: ['codex', 'codex-cli'],
-    script: path.join(HERE, 'codex.mjs'),
-    transcriptFlags: ['--no-tools', '--no-meta'],
+    backend: codexBackend,
+    transcriptOpts: { noTools: true, noMeta: true },
   },
 };
 
@@ -50,13 +54,12 @@ options:
                        invocation when the locator is "current")
   --help               show this help
 
-Writes <out>/<uuid8>-<view>.md, creating <out> and overwriting same-name files.
+Writes <out>/<prefix>-<view>.md, creating <out> and overwriting only the
+selected views for the same session. <prefix> is the full session ID when
+uniquely identified, or a stable hash of the normalized log path when no ID
+is present. Logs with multiple ambiguous session IDs are rejected before
+writing. Legacy 8-char short-name files are left untouched.
 The bundle is regenerable from the source log; the .jsonl stays the record.`;
-
-function die(msg) {
-  console.error(`error: ${msg}`);
-  process.exit(1);
-}
 
 function parseCli(argv) {
   const flags = {};
@@ -97,66 +100,95 @@ function projectRoot() {
   }
 }
 
-function sessionKey(backend, locator) {
-  const r = spawnSync(process.execPath, [backend.script, 'summary', locator, '--json'], {
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
+function normalizeFilePath(file) {
+  let resolved = file;
+  try { resolved = fs.realpathSync.native(file); } catch {}
+  resolved = path.resolve(resolved);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+function pathHashKey(file) {
+  const norm = normalizeFilePath(file);
+  const digest = crypto.createHash('sha256').update(norm, 'utf8').digest('hex').slice(0, 16);
+  return `path-${digest}`;
+}
+
+function sanitizePrefix(id) {
+  const raw = String(id).trim();
+  const cleaned = raw.replace(/[^A-Za-z0-9._-]+/g, '_');
+  const safe = cleaned === '.' || cleaned === '..' ? cleaned.replace(/\./g, '_') : cleaned;
+  if (safe === raw) return raw;
+  const digest = crypto.createHash('sha256').update(raw, 'utf8').digest('hex').slice(0, 16);
+  return `${safe}-${digest}`;
+}
+
+function sessionKeyFromLoaded(backend, loaded) {
+  const { raw, entries, all, events } = loaded.view;
+  const meta = backend.extractSummaryMeta({ raw, entries, all, events, file: loaded.sessionFile });
+  const ids = [...new Set((meta.sessionIds || []).map((s) => String(s).trim()).filter(Boolean))];
+  if (ids.length === 1) {
+    return sanitizePrefix(ids[0]);
+  }
+  if (ids.length > 1) {
+    die(
+      `ambiguous session attribution: log contains ${ids.length} session IDs (${ids.join(', ')}); refusing to export`
+    );
+  }
+  return pathHashKey(loaded.sessionFile);
+}
+
+export function runExport(argv = process.argv.slice(2), hooks = {}) {
+  const { pos, flags } = parseCli(argv);
+  if (flags['--help'] || !pos.length) {
+    console.log(USAGE);
+    process.exit(flags['--help'] ? 0 : 1);
+  }
+
+  const [backendArg, locator, ...extra] = pos;
+  if (!backendArg || !locator) die('usage: node export.mjs <backend> <locator> [options]');
+  if (extra.length) die(`unexpected argument "${extra[0]}"`);
+
+  const entry = backendEntry(backendArg);
+  if (!entry) die(`unknown backend "${backendArg}" — supported: ${Object.keys(BACKENDS).join(', ')}`);
+
+  const views = (flags['--views'] || VIEWS.join(','))
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!views.length) die('--views is empty');
+  for (const v of views) if (!VIEWS.includes(v)) die(`unknown view "${v}" — supported: ${VIEWS.join(', ')}`);
+
+  const outDir = path.resolve(flags['--out'] || path.join(projectRoot(), 'session-logs'));
+  const loaded = loadSessionView(entry.backend, locator, {
+    includeCurrent: !!flags['--include-current'],
   });
-  if (r.status === 0) {
-    try {
-      const first = r.stdout.trim().split(/\r?\n/)[0] || '{}';
-      const id = JSON.parse(first).session?.sessionIds?.[0];
-      if (id) return String(id).slice(0, 8);
-    } catch {}
+  if (typeof hooks.onAfterLoad === 'function') {
+    hooks.onAfterLoad(loaded);
   }
-  if (locator !== 'current') {
-    const base = path.basename(locator).replace(/\.jsonl$/i, '');
-    if (base) return base.slice(0, 8);
+
+  const key = sessionKeyFromLoaded(entry.backend, loaded);
+  const rendered = [];
+  for (const view of views) {
+    const viewOpts = view === 'transcript' ? entry.transcriptOpts : {};
+    const res = renderSessionView(entry.backend, loaded, view, viewOpts);
+    if (res.err) process.stderr.write(res.err);
+    rendered.push({ view, content: res.out });
   }
-  die('cannot determine the session id for file naming');
+
+  fs.mkdirSync(outDir, { recursive: true });
+  const written = [];
+  for (const { view, content } of rendered) {
+    const file = path.join(outDir, `${key}-${view}.md`);
+    fs.writeFileSync(file, content, 'utf8');
+    written.push(file);
+  }
+
+  if (!hooks.quietStdout) {
+    for (const file of written) console.log(file);
+  }
+  return written;
 }
 
-const { pos, flags } = parseCli(process.argv.slice(2));
-if (flags['--help'] || !pos.length) {
-  console.log(USAGE);
-  process.exit(flags['--help'] ? 0 : 1);
+if (isMainModule(import.meta.url)) {
+  runExport();
 }
-
-const [backendArg, locator, ...extra] = pos;
-if (!backendArg || !locator) die('usage: node export.mjs <backend> <locator> [options]');
-if (extra.length) die(`unexpected argument "${extra[0]}"`);
-
-const backend = backendEntry(backendArg);
-if (!backend) die(`unknown backend "${backendArg}" — supported: ${Object.keys(BACKENDS).join(', ')}`);
-
-const views = (flags['--views'] || VIEWS.join(','))
-  .split(',')
-  .map((s) => s.trim())
-  .filter(Boolean);
-if (!views.length) die('--views is empty');
-for (const v of views) if (!VIEWS.includes(v)) die(`unknown view "${v}" — supported: ${VIEWS.join(', ')}`);
-
-const outDir = path.resolve(flags['--out'] || path.join(projectRoot(), 'session-logs'));
-fs.mkdirSync(outDir, { recursive: true });
-const key = sessionKey(backend, locator);
-
-const written = [];
-for (const view of views) {
-  const args = [backend.script, view, locator];
-  if (view === 'transcript') args.push(...backend.transcriptFlags);
-  if (flags['--include-current']) args.push('--include-current');
-  const r = spawnSync(process.execPath, args, {
-    encoding: 'utf8',
-    maxBuffer: 1024 * 1024 * 1024,
-  });
-  if (r.error) die(`view "${view}" failed to run: ${r.error.message}`);
-  if (r.status !== 0) {
-    if (r.stderr) process.stderr.write(r.stderr);
-    die(`view "${view}" failed (exit ${r.status})`);
-  }
-  const file = path.join(outDir, `${key}-${view}.md`);
-  fs.writeFileSync(file, r.stdout, 'utf8');
-  written.push(file);
-}
-
-for (const file of written) console.log(file);

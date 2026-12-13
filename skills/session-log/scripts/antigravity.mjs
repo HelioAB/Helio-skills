@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { die, fmtDate, fmtBytes, detectExitCodeError } from './lib/format.mjs';
-import { sameFile, runBackend } from './lib/cli.mjs';
+import { sameFile, isMainModule, findLastLine, runBackend } from './lib/cli.mjs';
 
 const USAGE = `antigravity — session-log backend: Antigravity (CLI & IDE) transcript .jsonl
 
@@ -30,9 +30,11 @@ options:
   --only <list>        transcript roles: user,assistant
                        (default user,assistant,compact-summary)
   --full               user: print full prompt text instead of preview
-  --max-len <n>        truncate preview strings everywhere (user, tools, transcript);
-                       per-view defaults 100/120/240 when unset
-  --json               NDJSON output (summary: single JSON object)
+  --max-len <n>        text previews: user and tools input 100, tools error 120,
+                       transcript tool/error/thinking/compact summary 240
+                       (does not limit dialogue, user --full or JSON)
+  --json               NDJSON per record (transcript/user/tools/usage/grep);
+                       summary: single JSON object (get always outputs one JSON object)
   -i                   grep: case-insensitive
 
 locator:
@@ -168,12 +170,13 @@ function resolveExplicit(locator) {
 }
 
 function isCurrentSessionFile(file) {
+  if (!process.env.ANTIGRAVITY_CONVERSATION_ID) return false;
   const info = resolveCurrentInfo({ quiet: true });
   if (!info || info.via.startsWith('heuristic')) return false;
   return sameFile(info.file, file);
 }
 
-// ---------- current-invocation boundary ----------
+// ---------- current-turn boundary ----------
 
 function splitUserInput(content) {
   const raw = String(content ?? '');
@@ -200,14 +203,6 @@ function splitUserInput(content) {
   return { userText: trimmed, metaText: null };
 }
 
-function toolInvokesSkill(e) {
-  if (e.type !== 'PLANNER_RESPONSE' || !Array.isArray(e.tool_calls)) return false;
-  return e.tool_calls.some((tc) => {
-    const cmd = tc?.args?.CommandLine || tc?.args?.command || tc?.args?.cmd;
-    return typeof cmd === 'string' && /(?:antigravity|export)\.mjs\b/.test(cmd);
-  });
-}
-
 function opensUserTurn(e) {
   if (e.parseError || e.type !== 'USER_INPUT') return false;
   const { userText } = splitUserInput(e.content);
@@ -215,17 +210,7 @@ function opensUserTurn(e) {
 }
 
 function findInvocationStartLine(entries) {
-  let anchor = -1;
-  for (let i = entries.length - 1; i >= 0; i--) {
-    if (toolInvokesSkill(entries[i])) {
-      anchor = i;
-      break;
-    }
-  }
-  for (let i = anchor === -1 ? entries.length - 1 : anchor - 1; i >= 0; i--) {
-    if (opensUserTurn(entries[i])) return entries[i].line;
-  }
-  return null;
+  return findLastLine(entries, opensUserTurn);
 }
 
 // ---------- parsing & normalization ----------
@@ -379,13 +364,16 @@ function extractSummaryMeta({ entries, all, file }) {
   };
 }
 
-runBackend({
+export const backend = {
   usage: USAGE,
-  hideMetaInUser: true,
   resolveCurrent,
   resolveExplicit,
   isCurrentSessionFile,
   findInvocationStartLine,
   buildEvents,
   extractSummaryMeta,
-});
+};
+
+if (isMainModule(import.meta.url)) {
+  runBackend(backend);
+}
