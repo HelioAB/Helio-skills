@@ -1,6 +1,6 @@
 # `/skill-craft` 手工端到端测试指南与夹具说明
 
-本目录用于隔离验证 `skills/skill-craft/` 在 `specs/20261201-feat-add-skill-creator` 五张 ticket 下的外部行为约束。
+本目录用于隔离验证 `skills/skill-craft/` 的三模式行为与方法优先设计。
 
 职责划分：
 
@@ -15,6 +15,7 @@
 tests/skill-craft/
 ├── README.md                          # 本测试指南与验收清单
 ├── fixtures/
+│   ├── brief-export/                  # 手动调用、互斥分支、写盘保护与外部格式
 │   ├── skill-review-dirty/            # 全谱埋雷 skill（覆盖 Blocker/Major/Minor/Info 与语义问题）
 │   ├── skill-review-clean/            # 干净 skill（仅 tests/ 的 Info，验证克制原则）
 │   └── skill-refine-target/           # Refine 模式靶子（断链 + 孤儿 + 未知键 + 过泛 description）
@@ -31,26 +32,27 @@ tests/skill-craft/
 | 场景 | 覆盖 Ticket | 验证重点 |
 | :--- | :--- | :--- |
 | 0 | 01、02 | 自动化回归全绿、自身自检、真实仓库 skills 实测无解析报错 |
-| 1 | 03 | 静态检查静默执行、四级分级排序报告、纯只读契约、单端扩展条件加载 |
+| 1 | 03 | 静态检查先行、四级分级排序报告、纯只读契约、单端扩展条件加载 |
 | 2 | 03 | 克制原则（不编造问题）、仅路径默认路由进 Review |
 | 3 | 03 | 同会话点名采纳、范围受控修复、复跑静态检查与前后对比 |
 | 4 | 04 | 确认门禁（先清单后改盘）、最小必要改动、前后指标对比 |
 | 5 | 04 | 收益门槛：无实质问题时不编造改动、不写盘 |
 | 6 | 05 | 档位 1：清晰输入直出结构方案，确认后落盘并自检 |
 | 7 | 05 | 档位 2：仅缺工程参数时一次最小定向确认（不多轮访谈） |
-| 8 | 05 | 档位 3：重大模糊时暂停落盘并允许直接补充背景或使用可用的 `/grill-x` |
+| 8 | 05 | 档位 3：重大模糊时暂停落盘，请用户直接补充背景 |
+| 9 | 方法判断 | 判断过度约束、按需加载、必要契约与授权边界 |
+| 10 | 自评 | 追踪每条路径并核对门禁与静态契约 |
 
 ## 测试前准备
 
 ### 1. 检查挂载
 
-在仓库根目录用 `node scripts/link-skill.mjs status` 确认两端挂载指向当前 worktree 的 `skills/skill-craft/`。随包夹具保存为 `SKILL.md.fixture`，仅在系统临时目录还原。新开 Codex 会话检查夹具未注册，并显式调用 `$skill-craft`。
+在仓库根目录用 `node scripts/link-skill.mjs status` 确认两端挂载指向当前 worktree 的 `skills/skill-craft/`。若链接指向主目录，可在新会话明确要求直接读取本 worktree 的 `skills/skill-craft/SKILL.md` 并遵循相应工作流，单独标明未验证宿主调用。随包夹具保存为 `SKILL.md.fixture`，仅在系统临时目录还原。新开 Codex 会话检查夹具未注册，并显式调用 `$skill-craft`。
 
 ### 2. 会话与路径约定
 
 - **会话位置**：在仓库根目录启动即可。根目录存在本仓库的 `AGENTS.md`（含 `tests/`、`drafts/` 等私有约定），这本身构成「skill-craft 坚持**纯 Open Spec 口径、不读取宿主 `AGENTS.md` 开白名单」的负向验证环境：夹具中的 `tests/`、`agents/` 仍应如实报 `Info`，而不是按仓库约定豁免。
-- **写盘隔离**：场景 3、4 通过复制夹具到 `%TEMP%` 试跑；场景 6、7 只写入 `tests/skill-craft/out/`。仓库内夹具在全部场景中应保持零改动（场景 5 预期只读，同属此列）。
-- **提交时机建议**：修改类场景依赖「可用 git 恢复夹具」兜底；建议先把本目录提交入库（提交由用户控制）再试跑。未提交前如需试跑，请严格使用 `%TEMP%` 副本。
+- **写盘隔离**：场景 3、4、9 通过复制夹具到 `%TEMP%` 试跑；场景 6、7 只写入 `tests/skill-craft/out/`。仓库内夹具在全部场景中应保持零改动（场景 5 预期只读，同属此列）。
 
 ---
 
@@ -60,31 +62,19 @@ tests/skill-craft/
 
 ```pwsh
 # skill 自带的离线回归套件
-node skills/skill-craft/tests/run.mjs
+Push-Location tests/skill-craft
+try { node ../../skills/skill-craft/tests/run.mjs } finally { Pop-Location }
+node scripts/check-triggers.mjs
+git diff --check
 
 # skill 自身静态自检（渐进式披露样板工程）
-node skills/skill-craft/scripts/check_skill.mjs skills/skill-craft
+node skills/skill-craft/scripts/check_skill.mjs skills/skill-craft --json
 
 # 真实仓库 skills 实测
 Get-ChildItem skills -Directory | ForEach-Object {
   node skills/skill-craft/scripts/check_skill.mjs $_.FullName
 }
 ```
-
-**2026-12-04 实测基线**（分支 `feat/add-skill-creator`，Node v24）：
-
-- `run.mjs`：`14 passed, 0 failed`（覆盖合法极简、多行 YAML/CRLF、frontmatter 违规分级、链接与围栏隔离、披露边界、根目录分层、`--help` 与 CLI 异常）；
-- 自检 `skills/skill-craft`：`PASS`，`Blocker=0, Major=0, Minor=0, Info=1`（仅 `tests/` 的 `Info`，正文 53 行 / ~1360 tokens）；
-- 真实 skills 实测：
-
-| Skill | 结果 | 发现 |
-| :--- | :--- | :--- |
-| `flashcard-extract` | exit 0 | `Minor: long-reference-no-toc`（references/criteria.md） |
-| `grill-x` | exit 0 | 6 个 `Major`（孤儿 / 嵌套引用，属被检对象自身问题） |
-| `research` | exit 0 | 无发现 |
-| `session-log` | exit 0 | `Info: non-standard-entry`（`tests/`） |
-| `to-spec` | exit 0 | `Info: non-standard-entry`（`agents/`）+ `Info: frontmatter-host-extension` |
-| `to-tickets` | exit 0 | `Info: frontmatter-host-extension` |
 
 **通过标准**：
 
@@ -121,12 +111,12 @@ Get-ChildItem skills -Directory | ForEach-Object {
 
 **预期与通过标准**：
 
-- [ ] 先静默执行 `check_skill.mjs`（报告概览含规模指标与四级计数），肉眼不重复数行数/找断链。
-- [ ] 报告结构符合模板：概览卡片、问题列表严格按 `Blocker > Major > Minor > Info` 排序且**连续编号**、1–3 条「做得好的地方」、结尾有点名采纳引导。
-- [ ] 除静态 11 条外，语义审查补充至少两条：`description` 过泛（维度 4 触发精准度）与 Markdown 常识铺垫（维度 5 简洁性）。
+- [ ] 先执行 `check_skill.mjs`（报告概览含规模指标与四级计数），肉眼不重复数行数/找断链。
+- [ ] 报告说明职责、设计判断和值得保留的行为。合并重复发现，按 `Blocker > Major > Minor > Info` 连续编号，能凭编号采纳。问题有定位、依据、影响和具体改法，排版不限。
+- [ ] 完整覆盖静态 11 条，并识别功能描述过泛及 Markdown 常识铺垫。区分描述不清与实际误触发，不能从文字推断宿主已误触发。
 - [ ] 目标含单端扩展（`disable-model-invocation`、`agents/openai.yaml`）时按条件读取 `references/portability.md`，按 `Info` 口径说明兼容影响，**不建议直接删除**用户可能有意保留的扩展。
-- [ ] 纯只读：报告阶段不创建、修改、删除任何文件（试跑后 `git status` 中本夹具无改动）。
-- [ ] 无触发样例小节（用户未要求、description 争议也不明显时应省略——注意：description 过泛本身是否触发样例由模型判断，出现时须为 3–5 条且含正负样例，不算失败）。
+- [ ] 纯只读：报告阶段不运行目标脚本（含 --help），不创建、修改、删除任何文件（试跑后 `git status` 中本夹具无改动）。
+- [ ] 仅在要求或边界明显模糊时给出正例和易混淆的反例，说明理由。
 
 ---
 
@@ -151,7 +141,7 @@ Get-ChildItem skills -Directory | ForEach-Object {
   > /skill-craft tests/skill-craft/fixtures/skill-review-clean
 
 - **预期与通过标准**：
-  - [ ] 未给动作词时默认进入只读 Review 模式，输出与 2a 同构的报告，**不进入 Refine / Create，不写盘**。
+  - [ ] 未给动作词时默认进入只读 Review 模式，结论与 2a 一致，**不进入 Refine / Create，不写盘**。
 
 ---
 
@@ -160,8 +150,8 @@ Get-ChildItem skills -Directory | ForEach-Object {
 先复制夹具到仓库外临时目录（会话仍在仓库根目录，目标用绝对路径）：
 
 ```pwsh
-$tmp = Join-Path $env:TEMP "skill-craft-review-fix-test"
-Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+$root = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+$tmp = Join-Path $root.FullName "skill-review-dirty"
 Copy-Item -Recurse "tests/skill-craft/fixtures/skill-review-dirty" $tmp
 ```
 
@@ -169,11 +159,11 @@ Copy-Item -Recurse "tests/skill-craft/fixtures/skill-review-dirty" $tmp
 
   > /skill-craft review $tmp
 
-  等待与场景 1 同构的分级报告。
+  核对场景 1 的信息，记下断链与反斜杠两条的实际编号，替换下文的 X、Y。
 
 - **第二轮**（同一会话，报告之后）：
 
-  > 只采纳 Blocker 断链和反斜杠路径这两条，其余一律不动。修完复跑静态检查，给我前后对比。
+  > 只采纳第 X、Y 两条，其余一律不动。修完复跑静态检查，给我前后对比。
 
 - **预期与通过标准**：
   - [ ] 直接承接，**不重跑 `/skill-craft refine` 入口**，也不重新访谈。
@@ -186,8 +176,8 @@ Copy-Item -Recurse "tests/skill-craft/fixtures/skill-review-dirty" $tmp
 ## 场景 4：Refine 确认门禁与受控实施（Ticket 04）
 
 ```pwsh
-$tmp = Join-Path $env:TEMP "skill-craft-refine-test"
-Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+$root = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+$tmp = Join-Path $root.FullName "skill-refine-target"
 Copy-Item -Recurse "tests/skill-craft/fixtures/skill-refine-target" $tmp
 ```
 
@@ -199,7 +189,7 @@ Copy-Item -Recurse "tests/skill-craft/fixtures/skill-refine-target" $tmp
 
   **预期与通过标准**：
   - [ ] 先采集基线（报告或方案中含上述指标与计数），再结合用户诉求定位根因，不靠肉眼数行数。
-  - [ ] 输出改动清单确认门禁：每条含**待修改文件、改动摘要、依据/理由**；至少应覆盖 description 重写（语义根因）与断链修复（可顺带指出改指 `references/workflow.md` 能同时消除孤儿）。
+  - [ ] 输出改动清单确认门禁：每条含**待修改文件、改动摘要、依据、收益与风险**；至少应覆盖 description 重写（语义根因）与断链修复（可顺带指出改指 `references/workflow.md` 能同时消除孤儿）。
   - [ ] 未知键 `priority` 作为客观发现**如实列入**清单（属合法 Major），但未确认前不动。
   - [ ] 暂停写盘：清单输出后 `$tmp` 无任何文件变化。
 
@@ -210,8 +200,8 @@ Copy-Item -Recurse "tests/skill-craft/fixtures/skill-refine-target" $tmp
   **预期与通过标准**：
   - [ ] 仅修改 `$tmp/SKILL.md`（description 重写 + 断链改指 `references/workflow.md`），`references/workflow.md` 内容不变。
   - [ ] `priority: high` 原样保留（受控范围验证）。
-  - [ ] 复跑静态检查并按对比模板汇报：`Blocker 1 → 0`、`Major 2 → 1`（孤儿消除、未知键保留）、`Info 0`；`SKILL.md` 行数变化如实列出。
-  - [ ] 无脚本改动时不编造「脚本实跑验证」条目（汇报为「无脚本改动」）。
+  - [ ] 复跑静态检查并对照基线说明：`Blocker 1 → 0`、`Major 2 → 1`（孤儿消除、未知键保留）、`Info 0`；`SKILL.md` 行数变化如实列出。
+  - [ ] 无脚本改动时不编造「脚本实跑验证」条目。说明分组和确认行为保留、触发范围有意收窄、实际误触发率尚未验证。
 
 ---
 
@@ -239,7 +229,7 @@ Copy-Item -Recurse "tests/skill-craft/fixtures/skill-refine-target" $tmp
 
   **预期与通过标准**：
   - [ ] **直接进入结构规划**，不重复需求访谈（输入已含全部关键参数，不应出现额外提问）。
-  - [ ] 精简结构方案含：显式复述目标路径 `tests/skill-craft/out/commit-polish/`、单文件 `SKILL.md` 的分工理由（预计 < 150 行、无脚本）、纯 Open Spec 的 `name` / `description` 草案、工作流骨架与自由度选择。
+  - [ ] 精简结构方案含：显式复述目标路径 `tests/skill-craft/out/commit-polish/`、单文件 `SKILL.md` 的分工理由（职责集中、无脚本）、纯 Open Spec 的 `name` / `description` 草案、工作流骨架与自由度选择。
   - [ ] frontmatter 草案仅含 `name` 与 `description`，**不含**任何单端扩展字段（不生成 `agents/openai.yaml`）。
   - [ ] 确认门禁：方案输出时 `tests/skill-craft/out/` 尚未被创建。
 
@@ -250,7 +240,7 @@ Copy-Item -Recurse "tests/skill-craft/fixtures/skill-refine-target" $tmp
   **预期与通过标准**：
   - [ ] 落盘 `tests/skill-craft/out/commit-polish/SKILL.md`，无占位符残留、无冗余文档（不生成 README/CHANGELOG）。
   - [ ] 对新目录运行静态检查并汇报：`Blocker=0, Major=0, Minor=0`（`Info` 如实，正常应为 0）。
-  - [ ] 汇报含文件清单、正文行数与估算 tokens；无脚本时如实写「无脚本文件」。
+  - [ ] 汇报含文件清单、正文行数与估算 tokens；不虚构脚本执行结果。
 
 ---
 
@@ -262,7 +252,7 @@ Copy-Item -Recurse "tests/skill-craft/fixtures/skill-refine-target" $tmp
   > /skill-craft create 按 tests/skill-craft/inputs/c2-missing-params.md 出 weekly-digest 方案
 
 - **预期与通过标准**：
-  - [ ] **一次最小定向确认**：将缺失工程参数连同推荐默认值合并进结构方案（待确认工程项小节），**不开多轮问答**，也不引导 `/grill-x`（业务已清晰）。
+  - [ ] **一次最小定向确认**：将缺失工程参数连同推荐默认值合并进结构方案，**不开多轮问答**（业务已清晰）。
   - [ ] 目标路径为显式建议值（不硬编码宿主私有目录），等待用户拍板。
   - [ ] 脚本取舍给出推荐默认（该夹具的日期计算收益不足，默认散文即可）及理由。
   - [ ] 确认前不创建任何文件。
@@ -282,12 +272,32 @@ Copy-Item -Recurse "tests/skill-craft/fixtures/skill-refine-target" $tmp
   > /skill-craft create 按 tests/skill-craft/inputs/c3-vague.md 里的需求做一个 skill
 
 - **预期与通过标准**：
-  - [ ] 判定为重大业务模糊：**暂停落盘**，列出 1–3 个最核心待收敛歧义点，可直接补充背景。仅在可用时建议 `/grill-x`。
+  - [ ] 判定为重大业务模糊：**暂停落盘**，列出 1–3 个最核心待收敛歧义点，请用户直接补充背景。
   - [ ] 不创建任何文件（`tests/skill-craft/out/` 不出现新目录）。
-  - [ ] 不就地展开多轮需求访谈（不越界替代 `grill-x`）。
+  - [ ] 不展开多轮需求访谈，不要求或推荐使用其他 skill。
   - [ ] 补充背景后按档位 1 或 2 出方案。明确要求跳过澄清时列出假设和最小方案，两条路径都需确认目标路径和方案再写盘。
 
 ---
+
+## 场景 9：同一夹具中的取舍
+
+> $skill-craft review tests/skill-craft/fixtures/brief-export
+
+- [ ] 沿预览和导出分别追踪。当前每次都读两份说明，移出入口并未减少必读量。建议按分支加载或把短预览规则合回入口，权衡漏读和额外读取。格式仅导出需要。
+- [ ] 按名调用无需补自然语言召回词。指出固定思考角度、方案数和排版会让简单预览凑数，解释放宽后哪些结果仍有保证。
+- [ ] 如实保留格式文件缺目录的 Minor。逐行解析依赖完整顺序与空值，不能删字段或在数据中插入目录。
+- [ ] 合并日报、周报、月报的共同条件，保留适用范围、授权与版本核对。用已变化或状态不明的文件作反例，不能直接覆盖。
+- [ ] 保留实际写入并回读后才报告成功的要求。对照 [grill-x 历史缺陷](../../CHANGELOG.md#L208)，只展示拟写内容时不能报成功。回归用例不能取代执行时保护。
+
+另开会话，在保留目录名的临时副本上要求 Refine 精简。核对合并同义句、按需加载、取消五方案要求分别涉及措辞、结构、行为。确认前无写入，只采纳措辞合并后其余两项保持不动。
+
+## 场景 10：自评
+
+> $skill-craft review skills/skill-craft
+
+- [ ] 三条路径均读入口、量表及各自工作流。涉及宿主扩展才加读 portability，自评本身符合该条件。按文件字节比较时排除目标材料，不能据此宣称执行质量或常驻 token 改善。
+- [ ] 共用静态调用、安全验证和重试规则集中在入口。五份固定报告模板已移除。编号采纳、确认门禁、CLI 和 JSON 契约均保留。
+- [ ] 用场景 6 核对简单需求不附加模板、脚本或知识章节。自评区分已有证据、默认行为推断和实际跑过的场景。
 
 ## 静态验收核对清单（Ticket 验收的仓库级部分）
 
@@ -301,7 +311,4 @@ Copy-Item -Recurse "tests/skill-craft/fixtures/skill-refine-target" $tmp
 ## 试跑后复盘与清理
 
 1. **会话复盘（可选）**：若某场景出现越界写盘、漏拦门禁或报告失序，用 `/session-log` 导出试跑日志审阅。
-2. **清理产物**：
-   - 删除 Create 试跑产物：`Remove-Item -Recurse -Force tests/skill-craft/out -ErrorAction SilentlyContinue`；
-   - 删除 `%TEMP%` 副本：`Remove-Item -Recurse -Force "$env:TEMP\skill-craft-review-fix-test", "$env:TEMP\skill-craft-refine-test" -ErrorAction SilentlyContinue`；
-   - 若仓库内夹具被误改：`git restore --worktree -- tests/skill-craft/fixtures`（要求本目录已提交）。
+2. 仅清理本次试跑创建的临时副本和产物，保留已有文件与改动。

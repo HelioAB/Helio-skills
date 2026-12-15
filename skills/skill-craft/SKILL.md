@@ -1,48 +1,39 @@
 ---
 name: skill-craft
-description: Create, refine, or run read-only reviews of personal skills against the Agent Skills Open Spec. Use ONLY when the user explicitly invokes skill-craft by name (e.g. /skill-craft or $skill-craft); never auto-invoke from natural language alone or during adjacent workflows. Does not run multi-round requirements interviews (handled by grill-x), general code reviews, or routine document editing.
+description: Create, refine, or review Agent Skills. Use ONLY when the user explicitly invokes skill-craft by name (e.g. /skill-craft or $skill-craft).
 disable-model-invocation: true
 ---
 
 # skill-craft
 
-A meta-skill for personal skill development, using the pure **Open Spec** (Agent Skills open specification) as the sole normative baseline to provide high-signal structural validation and semantic guidance.
+Teach the method and the user's boundaries, leaving routine judgment to the model unless a concrete risk or contract requires precision.
 
-## Scope Boundaries & Core Constraints
+Use the Agent Skills Open Spec as the sole normative baseline. Never use repository conventions or AGENTS.md to exempt findings. Preserve intentional host extensions and add them only on explicit request. Keep multi-round requirements interviews and session retrospectives out of scope. Keep evaluation lightweight, without automated A/B or trigger tuning.
 
-- **Pure Open Spec Baseline**: Always validate and author target skills against the cross-platform **Open Spec**. Never read a host repository's `AGENTS.md` to carve out private directory allowlists, and never emit **Host Extension** metadata by default.
-- **No Scope Creep**: Do not run multi-round business requirements interviews (requirements convergence belongs to `grill-x`), do not embed heavyweight automated evaluation pipelines, blind A/B comparisons, or automatic description optimization loops (empirical post-mortems belong to `session-log`), and do not maintain scaffolding init scripts.
-- **Unified Path Convention**: Always use forward slashes `/` in all document references and script paths; never use Windows backslashes.
+## Routing
 
-## Mode Routing
+Read the [rubric](references/rubric.md) and only the selected workflow.
 
-After explicit invocation, load the [rubric](references/rubric.md) and only the matching workflow.
+- [Review](references/mode-review.md) for review, check, audit or a path alone.
+- [Refine](references/mode-refine.md) for improving, refactoring or trimming an existing skill.
+- [Create](references/mode-create.md) for building a new skill from a goal or spec.
 
-| Input | Workflow | Before writing |
-| --- | --- | --- |
-| `review <path>`, check, audit, or a path alone | [Review](references/mode-review.md) | Return a read-only report. In the same session, fix only items the user explicitly adopts and rerun the check. |
-| `refine <path>`, refactor or trim | [Refine](references/mode-refine.md) | Capture the baseline and wait for confirmation of a minimal change list with reasons. |
-| `create <goal/spec>` or build a skill | [Create](references/mode-create.md) | Wait for confirmation of a structural proposal including the target path. |
+Read [portability](references/portability.md) only when host extensions are detected or discussed. Keep human reports proportional to the task. Preserve machine-readable contracts and required target formats.
 
-Load [portability guidance](references/portability.md) only when a host extension is detected or discussed, such as Claude Code frontmatter extensions or Codex `agents/openai.yaml`. Skip it for ordinary targets.
+## Static checks
 
-## Static Check Invocation Contract
+For existing targets, first run the bundled checker `scripts/check_skill.mjs` directly (includes `scripts/vendor/yaml.mjs`). Capture JSON metrics, counts and findings as the baseline, then read the full target SKILL.md and follow relevant references and code. Leave mechanical checks to the script.
 
-When entering a workflow involving an existing skill, **run** the deterministic **Static Check** script `scripts/check_skill.mjs` directly first. Do not manually count lines, eyeball YAML, or traverse broken links by hand, and do not read the script source code just to invoke it:
-
-```bash
+```sh
 node <skill-craft-dir>/scripts/check_skill.mjs <target-skill-dir> --json
 ```
 
-- Replace `<skill-craft-dir>` with this skill's directory; supports `--json` (for structured aggregation) and `--help` (for full usage).
-- Exit code semantics: `0` means no `Blocker` (`Major`/`Minor`/`Info` may still be present); `1` means at least one `Blocker` or invalid arguments/path.
-- The checker bundles YAML 1.2 support in `scripts/vendor/yaml.mjs`. Report `frontmatter-incomplete` separately from invalid syntax. List skipped checks and the reason whenever validation stops early. Never claim a pass for unchecked items.
-- The script owns objective metrics and mechanical rules; the model focuses on semantic judgment using the script output and the **Rubric**.
+Exit 0 means no Blocker. Retain all nonblocking findings. Exit 1 means a Blocker or argument/path error. Distinguish `frontmatter-incomplete` from invalid YAML. Report skipped checks, why and how to complete them. Continue independent checks and never pass unchecked items.
 
-## Safe Verification and Retries
+## Verification and retries
 
-- Keep pure Review read-only. Run the bundled checker and inspect target code without executing it, even for `--help`.
-- After confirmed Create, Refine or adopted Review fixes, inspect each new or changed script and its dependencies for side effects before running any command. For local transformations, run isolated sample inputs in a temporary directory and check output, help, invalid input and exit codes.
-- File edits alone do not authorize publication, notifications or deletion of real data. Prefer a verified dry run, mock service or disposable resource. Check that all effects are isolated. Only perform a real change when existing authorization covers that operation and target.
-- If no safe test exists, continue independent checks. Report actual results, simulated coverage, omitted behavior and reasons separately. If an operation may have taken effect, check its state read-only and avoid repeating it while the outcome is uncertain.
-- Recheck after an approved correction. Stop retrying when the same finding recurs without new evidence or the next fix exceeds approved scope. Report the reason and remaining findings, including nonblocking ones.
+During Review, inspect target scripts without running them, even for `--help`. After authorized writes in any mode, rerun the checker on the result and compare with any baseline.
+
+Inspect new or changed scripts and dependencies for side effects before execution. Test local transformations with isolated temporary samples, checking output, help, invalid input and exit codes. For external effects use verified dry runs, mocks or disposable resources. Real changes such as publication, notifications or data deletion need authorization covering the operation and target. If an effect is uncertain, inspect state read-only before considering a retry and never repeat while uncertain.
+
+Correct only within approved scope and recheck. Stop if the same finding recurs without new evidence or further work exceeds approval. Report remaining findings and reasons for stopping. Separate actual results, simulations and untested behavior with reasons.

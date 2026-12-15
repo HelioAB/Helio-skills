@@ -13,5 +13,6 @@ Anthropic 与 OpenAI 官方 `skill-creator` 分别内置了需求访谈与自动
 
 ## Consequences
 
-- `skill-craft` 在 Create 模式接受清晰输入直接开工；仅在缺失关键 skill 工程参数时做最小确认，遇重大业务模糊则引导先运行 `/grill-x`。
+- `skill-craft` 在 Create 模式接受清晰输入直接开工；仅在缺失关键 skill 工程参数时做最小确认，遇重大业务模糊则提出 1–3 个影响设计的问题，请用户直接补充背景。
+- 仓库内的职责分工仅作为设计背景。运行指令只描述自身边界，不依赖或推荐其他 skill。
 - 禁止未来维护者对照官方 `skill-creator` 往本 skill 内回填需求访谈循环或重型评测流水线。
