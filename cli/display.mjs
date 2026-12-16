@@ -7,6 +7,11 @@ const kinds = { link: '链接', 'external-link': '外部链接', 'broken-link': 
   unmanaged: '非托管目录', file: '同名文件', missing: '未安装' }
 const versions = { 'up-to-date': '最新', outdated: '可更新', unknown: '版本未知' }
 
+export function formatSource(src) {
+  if (!src) return ''
+  return src.branch ? `${src.branch} (${src.path})` : src.path
+}
+
 export function label(entry) {
   return entry.marker ? '独立副本 · ' + versions[freshness(entry)] : kinds[entry.kind]
 }
@@ -23,12 +28,12 @@ export function summary(env) {
     const groups = new Map()
     for (const entry of entries) {
       if (entry.host !== host || entry.kind === 'file') continue
-      const key = label(entry)
+      const key = entry.source ? label(entry) + ' · ' + formatSource(entry.source) : label(entry)
       if (!groups.has(key)) groups.set(key, [])
       groups.get(key).push(entry.name)
     }
     const lines = [...groups].map(([key, names]) => {
-      const paint = key === '链接' || key.endsWith('最新') ? color.green : color.yellow
+      const paint = key === '链接' || key.startsWith('链接 · ') || key.startsWith('独立副本 · 最新') ? color.green : color.yellow
       return paint(key) + '  ' + names.map(name => color.bold(name)).join('  ')
     })
     const body = lines.join('\n') || (stat(host) ? '未发现 skill 目录或链接' : '目录不存在')

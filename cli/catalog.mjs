@@ -26,5 +26,5 @@ export function loadCatalog(root = source) {
     for (const tag of tags) if (tag !== 'all' && !ids.has(tag)) throw Error('未知分类 ' + tag)
     return names.filter(name => tags.includes('all') || skills[name].categories.some(t => tags.includes(t)))
   }
-  return { categories, names, select }
+  return { mode: 'manifest', categories, names, select }
 }
