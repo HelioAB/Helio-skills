@@ -18,30 +18,51 @@ Break a local plan, a local spec, or the current conversation into standalone lo
 
 ## Inputs
 
-Accept exactly two inputs:
+Accept either source:
 
-1. the current conversation, or
+1. the settled plan in the current conversation, or
 2. a local file path (plan or spec) — read its full contents yourself.
 
+For an independent spec handoff, use only the spec and repository materials it declares accessible. Never rely on remembered discussion. On replanning, combine the original scope with verified results and any explicitly supplied new decisions. Write only local ticket files. Keep the source and durable docs read-only and never dispatch execution.
+
 - **Remote links / external issues (hard-stop gate in both default and auto modes):** explain the pure-local boundary, decline, and instruct the user to download or export the material to a local Markdown file first.
-- **Unsettled plan (hard-stop gate in both default and auto modes):** if the underlying plan is not settled yet — or if drafting surfaces a blocking ambiguity or contradiction that prevents defining slice boundaries or **Blocking Edges** — say so and stop. Do not run a requirements interview or draft a spec (`grill-x` and `to-spec` own that).
+
+In both modes, classify open questions before treating a plan as unsettled:
+
+- **Facts** — check permitted local evidence in Step 1. A stale path is a lead to relocate.
+- **Ordinary engineering choices** — decide within settled scope using repository conventions. Missing implementation detail alone does not block planning.
+- **Delegated design** — honor existing major architecture and long-lived external contracts. Settle open parts only with explicit delegation covering those decisions and sufficient goals and constraints. Distinguish your choices from approved requirements, examples and provisional names.
+- **Blockers** — apply the Step 1 stop rule whenever required product meaning, authority or a consistent contract remains unavailable. If delivery requires an already finalized interface, design discretion cannot substitute for it. Never interview for requirements, draft a spec or take over another Ticket.
 
 ## Process
 
-### 1. Explore the codebase and domain docs (as needed)
+### 1. Verify progress and select near-term scope
 
-Inside a code repository, when the conversation does not already cover the actual code state, read the relevant code, project docs, glossary, and ADRs first so **Tickets** use canonical terminology and respect settled architecture constraints.
+**Check the starting point on every pass.** Use relevant local code, tests, docs, glossary and ADRs within the input boundary. Trace the behavior that matters, reusable mechanisms and earlier assumptions. Ticket numbers, files and checkmarks are leads only. Follow moved paths by symbol or behavior. Where a wrong inference could invalidate later work or spread a defect, run a focused safe check when possible. Report what you checked, what it showed and what remains uncertain. Skip unrelated history.
 
-Identify **Prefactoring** opportunities — behavior-preserving preparatory cleanup that makes subsequent slices smaller and safer — and place them at the front of the dependency chain.
+**Choose what to plan before slicing.**
+
+- Honor the upstream first usable outcome (**Tracer Bullet**), strategic order and experience prerequisites. For a requested phase, verify its prerequisites and stay within it. Otherwise resume ordered work at the earliest ready unmet outcome. Include multiple independent authorized near-term goals when each can be planned reliably.
+- Reuse satisfied behavior. Plan repairs to promised behavior that affect this work, such as a shared cancel defect that would propagate on rollout. Defer unrelated findings. Preserve existing commitments and constraints already in force. Adjacent capabilities need their own scope basis. Keep future direction and triggers for replanning in the breakdown or reply without drafting speculative tickets or blocking on distant unknowns.
+- Propose a **Phase** only for a shared verifiable outcome likely to yield information that changes the subsequent plan. Ticket count, modules and ordinary sequencing alone never justify one. Within the same goal and authority, change engineering routes or merge, split or retire obsolete engineering phases. A phase neither requires approval by itself nor authorizes advancement.
+- Continue within scope when objective criteria and engineering evidence suffice. Only people decide experience, direction and new permissions. Passing tests cannot establish satisfaction. Plan any ready trial or corrective work while rollout awaits explicit feedback. If QA materially changes the goal, reassess whether a new spec is needed before continuing. No phase reports, progress files or per-phase specs are required.
+
+**Resolve shared design before slicing.** Keep planning in memory. Trace a representative input through the actual entry points. Decide once which mechanism owns the effective scope, how each producer supplies it and how consumers reuse it without broadening it. Set concrete defaults, conflict and partial-failure behavior, compatibility, migration and verification order, and test entry points where relevant. Follow equivalent mechanisms when suggestions go stale. Leave local names, function organization, debugging and test helpers to implementers.
+
+Designing an authorization mechanism grants no permission to act. For ambiguous targets require explicit selection or reject the action. Carry the chosen identity through execution. If it becomes invalid, never substitute another target. Check conflicts before any effect and distinguish them from runtime failures under the agreed partial-failure policy. Silence and auto mode grant nothing. Weigh likelihood, impact, recovery difficulty, prevention cost and feedback speed without requiring scores. Protect common paths and guard against wrong-project writes, unauthorized file inclusion and rare severe losses before effects occur. Git rollback cannot reliably recover untracked data or undo external effects. Allow small reversible experiments with quick feedback.
+
+**Stop rule (both modes).** Resolve recoverable discrepancies locally first. If scope remains unclear, a required prerequisite is missing, or proceeding would require dropping a commitment or exceeding authority, stop affected work. Explain the gap, why it blocks delivery, evidence checked, impact and what would unblock it. Never silently change scope or write a failing set. Proceed separately only if real dependencies allow a complete independent operation without splitting an atomic set or dropping a commitment. Step 3 still applies in default mode. In auto mode recheck the remaining scope against the original commitments before proceeding.
 
 ### 2. Draft slices and the dependency graph
 
-**Vertical Slices by default:**
+**Vertical Slices by default.** Follow one observable result through the artifacts it actually touches, from CLI argument to output or from documentation or skill instructions to a reader or session walkthrough. Split independently deliverable, testable mechanisms. Merge slices that would repeatedly reconstruct and edit the same core behavior. Separate behavior-preserving **Prefactoring** only to remove a real obstacle, substantially reduce current complexity or prevent a clear error. Place it before affected work.
 
-- **Narrow, complete, end-to-end:** cut across every layer or artifact the behavior actually touches — never a horizontal single-layer change.
-- **Match the repo's real shape:** schema to UI in a web app, argument parsing to output in a CLI, public API to tests in a library, file content to validation in a scripts/docs/skill repo.
-- **Self-contained & right-sized:** demoable or verifiable on its own, sized for a single agent with a fresh context window.
-- **Anti-staleness:** describe behavior and verifiable acceptance criteria from the user's or caller's perspective — no layer-by-layer implementation list, stale-prone file paths, or code snippets. *Exception:* when a prototype encodes a decision more precisely than prose (a state machine, reducer, schema, or type shape), inline only that trimmed decision fragment and briefly note it came from a prototype.
+**Test each draft as a fresh handoff.** Assume access only to this Ticket and the repository with its prerequisites landed.
+
+- State the outcome, hard constraints and exclusions. Include relevant defaults, transitions, permissions, compatibility, failure protections and decisive examples or counterexamples. Repeat necessary shared decisions in every affected Ticket (e.g. writer and reader both specify location, format and invalid data handling). References support targeted checks. Never require reconstructing decisions from the spec, sibling Tickets or session memory.
+- Preserve verified entry points, reusable mechanisms, test precedents and necessary order. Distinguish binding contracts from replaceable suggestions. Leave local naming, function layout and test helpers to the implementer. A trimmed, attributed prototype fragment may clarify a precise decision.
+- Give reproducible starting conditions, actions and observable results. Enforce permissions and safeguards where behavior first takes effect. For a shared scenario, name the available input or substitute and the local result it proves. Assign the remaining real combination to the Ticket with all prerequisites and keep it out of earlier pass criteria. Scenario IDs alone are insufficient.
+- Include relevant recovery instructions. Follow stale paths by symbol or behavior. If a prerequisite is absent, contracts conflict or more authority is needed, stop affected work and report investigation, gap, impact and resumption conditions. Never take over another Ticket or claim success.
 
 **Wide Refactor exception (Expand–Contract).** For mechanical codebase-wide changes (e.g. renaming a shared symbol or public schema/column) where no single **Vertical Slice** can land green, sequence as **Expand–Contract**:
 
@@ -49,9 +70,9 @@ Identify **Prefactoring** opportunities — behavior-preserving preparatory clea
 2. migration batches — migrate callers per package or directory, each batch its own **Ticket** blocked by `expand`, staying green batch by batch;
 3. `contract` — delete the old form once no caller remains, blocked by every migration batch.
 
-If individual batches cannot stay green alone, keep the sequence, note in the body that batches integrate together before verification, and add one final integration-verification **Ticket** blocked by all batches (still do not encode a branching model or `branch` field).
+If complete verification requires joint integration, keep the sequence, specify feasible local checks and integration conditions in each affected batch, and add one final integration-verification **Ticket** blocked by all batches (still do not encode a branching model or `branch` field).
 
-**Blocking Edges and Frontier.** Declare a **Blocking Edge** only where one **Ticket** genuinely gates another. **Tickets** with no blockers form the initial **Frontier** and can start in parallel.
+**Blocking Edges and Frontier.** Declare a **Blocking Edge** only where one **Ticket** must land before another can start. Runtime interaction alone creates no edge. Put joint prerequisites on the integration check, never a reverse edge from an earlier producer to its future consumer. **Tickets** with no blockers form the initial **Frontier** and can start in parallel.
 
 ### 3. Quiz the user before writing (Skipped in Auto Mode)
 
@@ -70,7 +91,7 @@ If individual batches cannot stay green alone, keep the sequence, note in the bo
 
 Resolve the output directory in strict priority order:
 
-1. an output path explicitly given in this invocation;
+1. an output path explicitly given in this invocation, even a bare directory name like `tickets`. Resolve it from the invocation working directory unless another base is specified. Do not reinterpret it relative to the spec;
 2. inferred from the input spec path together with the **Entry File** (`AGENTS.md` or `CLAUDE.md`) and repo layout — e.g. `<dir>/spec.md` with a sibling `tickets/` convention resolves to `<dir>/tickets/`;
 3. a default path or pattern declared in the **Entry File** — if it contains placeholders (e.g. `specs/<id>-<type>-<slug>/tickets/`) and no concrete directory exists yet:
    - *Default mode*: confirm the concrete name before writing;
@@ -91,15 +112,23 @@ If existing tickets show progress — checked acceptance items (`- [x]`) or a pr
 
 ### 6. Self-check, then write
 
-Verify the entire set before writing:
+Wait for an explicit directory choice when Step 5 applies. Recheck relocated destinations. Before any deletion or write, verify the destination and existing contents still match the choice. Repeat Step 5 on changes. Never replace the source, even through an alias or an overwrite selection.
+
+Check the entire proposed result in memory (include unchanged existing Tickets on append). Trace the selected scope in three directions without creating a separate plan or a Ticket for each prohibition:
+
+1. **Source → Tickets**: locate an owner and observable check for each current behavior, exception, default, failure protection and integration obligation.
+2. **Ticket → source and prerequisites**: justify each commitment and permission against the source or delegated decisions. Replay acceptance with only landed prerequisites and this change. Reject unsupported authority and checks needing future work.
+3. **Across Tickets**: compare producer and consumer contracts side by side, including authority limits and error paths. Resolve inconsistent assumptions, duplicated implementations, missing owners and hidden dependencies. For each dependency, identify the landed result needed to start. Check runtime relationships separately and replay combined checks with the results available at that point.
+
+A structurally valid graph can still fail any of these checks. Report the affected Tickets and the concrete discrepancy on failure. Also check structure:
 
 - `id`s are unique and ordered topologically (blockers first);
 - every `depends_on` target exists (within the new set on overwrite, or existing ∪ new on append);
 - the dependency graph is a DAG (no cycles);
-- every file conforms to the **Ticket file contract** below.
+- match each filename and H1 against its metadata and check every file against the **Ticket file contract** below. On append verify numbering starts immediately after the highest retained ID.
 
 - *Default mode*: if any check fails, do not write any file — report the issue and resolve it with the user first. Once all checks pass, write the files and report each written path on its own line.
-- *Auto mode*: if any check fails, fix the issue in memory and re-run the full self-check before writing; only if an unresolvable conflict remains, stop immediately and report it — never write failing **Tickets** to disk. Once all checks pass, write the files directly and report the full set in topological order in your final reply: each **Ticket**'s `id`, `title`, `depends_on`, end-to-end behavior summary, and written file path.
+- *Auto mode*: if any check fails, fix only within settled scope and authority in memory (never edit retained Tickets) and re-run the full self-check before writing; only if an unresolvable conflict remains, stop immediately and report it — never write failing **Tickets** to disk. Once all checks pass, write the files directly and report the full set in topological order in your final reply: each **Ticket**'s `id`, `title`, `depends_on`, end-to-end behavior summary, and written file path.
 
 ## Ticket file contract
 
@@ -120,18 +149,20 @@ depends_on: ["01"]
 
 - `id`: quoted two-digit zero-padded string (`"01"`, `"02"`, …) to prevent YAML parsers from coercing to integer.
 - `title`: short, readable summary.
-- `depends_on`: single source of truth for **Blocking Edges**; root **Tickets** must write `depends_on: []` explicitly (never omit).
+- `depends_on`: single source of truth for **Blocking Edges**; quote each dependency as a two-digit string like `id`. Root **Tickets** must write `depends_on: []` explicitly (never omit).
 - Never add `status` or `branch` by default.
 - **Entry File extensions:** if the **Entry File** explicitly declares extra ticket frontmatter fields (e.g. `status`, `branch`, `owner`, `area`), merge them as declared; otherwise output only the three fields above — never guess or invent fields.
 
-### Body template
+### Body example
+
+Fit detail to the decision. A few sentences can cover a simple parameter. Use counterexamples or a state table for complex authorization. No fixed length, token, implementation file or criterion counts. Omit empty sections.
 
 ```markdown
 # <NN>: <Title>
 
 ## What to build
 
-End-to-end behavior from the user's or caller's perspective (following the anti-staleness rule above).
+End-to-end behavior from the user's or caller's perspective. Include the concrete shared decisions and permission limits used by this Ticket directly here, even when repeated elsewhere. Never leave agreement to implementers or create a separate design file.
 
 ## References
 

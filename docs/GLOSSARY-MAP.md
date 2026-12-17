@@ -2,6 +2,8 @@
 
 ## Contexts
 
+- [grill-x](./domains/grill-x/GLOSSARY.md) 围绕当前目标澄清关键未知，收敛决策并按需交接共识。
+
 - [session-log](./domains/session-log/GLOSSARY.md): 多 coding agent 会话日志的只读解析与按需消费上下文，将不同宿主记录的原始日志归一化为统一视图与导出包
 - [skill-craft](./domains/skill-craft/GLOSSARY.md): 基于 Agent Skills 开放规范完成个人 skill 开发、改进与只读审查的元技能。
 - [to-spec](./domains/to-spec/GLOSSARY.md): 将已收敛的讨论或自足文档综合为本地阶段性规格文档（Spec）的纯转换技能
@@ -14,6 +16,6 @@
 
 - **grill-x → skill-craft**: `grill-x` 负责上游需求澄清与决策收敛；`skill-craft` 承接已澄清的输入，负责 skill 工程化编写、改进与审查。
 - **skill-craft → session-log**: `skill-craft` 负责静态检查与规范审查，不含自动化评测框架；真实运行后的会话回放与行为复盘交由 `session-log` 处理。
-- **grill-x → to-spec**: `grill-x` 在访谈中收敛决策并将持久术语与决策落入 GLOSSARY/ADR；`to-spec` 读取已收敛上下文与持久文档，只读消费并产出本地 `spec.md`
+- **grill-x → to-spec** 由 `grill-x` 收敛决策，按需提供交接文档，在 docs 模式下维护术语和获批的 ADR。`to-spec` 可从当前对话或自足的本地材料综合出 `spec.md`，只读使用持久文档。
 - **init-doc-lifecycle** 仅要求目标项目已有 Git 仓库，无须安装或使用特定的初始化工具。
 - **skill-craft → skills-wizard**: `skill-craft` 保障各 `skills/*/SKILL.md` 遵循 Agent Skills Open Spec；`skills-wizard` 通过根目录 `catalog.json` 外部维护分类与分发，不向 `SKILL.md` 注入非标分类字段

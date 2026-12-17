@@ -13,7 +13,7 @@ Synthesize already-settled decisions and codebase understanding into a clean loc
 - **Source inputs (positional arguments)**: optional path(s) to one or more self-contained source documents. Omit to synthesize from the current conversation; when provided, read all source documents in full.
 - **Destination (`--output <path>`)**: optional flag specifying the single target file to write (for example, `$to-spec auto notes.md research.md --output .specs/login/spec.md` reads both `notes.md` and `research.md` and writes only `.specs/login/spec.md`).
 - **Default mode**: active unless an explicit standalone `auto` or `--auto` argument is passed. Runs all six steps including the single pre-write confirmation in Step 4.
-- **Auto mode**: active **only** when the invocation arguments contain the standalone token `auto` or `--auto` (case-insensitive, in any position — e.g. `/to-spec auto notes.md` or `$to-spec notes.md --AUTO`). Never match substrings inside paths or filenames (e.g. `auto/notes.md`), and never activate implicitly from conversation context.
+- **Auto mode**: active **only** when the invocation arguments contain the standalone token `auto` or `--auto` (case-insensitive, excluding path values such as the operand of `--output` — e.g. `/to-spec auto notes.md` or `$to-spec notes.md --AUTO`). Never match substrings inside paths or filenames (e.g. `auto/notes.md`), and never activate implicitly from conversation context.
 - **Scope of difference**: Auto mode skips **only** the routine pre-write confirmation in Step 4. All hard-stop gates (Step 2 pre-flight checks, Step 3 decision-gap check, source protection, overwrite guard, and pre-write target re-check) and the Step 6 read-only persistent-doc reminder apply identically in both modes. Mode-specific behavior is detailed only in Step 4 (path resolution & confirmation) and Step 6 (post-write report).
 
 ## Workflow
@@ -25,6 +25,7 @@ Execute these steps in strict order without introducing multi-round interviews.
 - **Input modes**:
   - *In-session* (no positional arguments): use the current conversation context (for example, immediately after `grill-x` or a design discussion).
   - *Cross-session* (one or more positional arguments): read every provided self-contained source document (interview notes, research notes, design memos) in full.
+- **Input gate**: accept only a converged conversation or self-contained local materials. Reject remote inputs without fetching them. Stop for unreadable inputs. For incomplete or unconverged local proposals, run both checks below and report blocking gaps in Step 3 without writing. Explicitly bounded unknowns can be part of a settled handoff. Record each input's resolved file identity and contents for the final comparison.
 - **Repository discovery**:
   - Read `AGENTS.md` (if present) for repository conventions, spec destination rules, and any explicit frontmatter schema.
   - Discover and read relevant persistent docs if present: `GLOSSARY-MAP.md`, `GLOSSARY.md` (including domain glossaries such as `docs/domains/<ctx>/GLOSSARY.md` or legacy `docs/domains/<ctx>.md`), and applicable `ADR` directories (`docs/adr/`, `docs/domains/<ctx>/adr/`, `<pkg>/docs/adr/`, etc.).
@@ -33,12 +34,12 @@ Execute these steps in strict order without introducing multi-round interviews.
 
 ### 2. Pre-flight Checks
 
-Run both checks **before** validating decision gaps or proposing a verification boundary, skipping any check source that does not exist in the repository:
+Complete both checks before assessing gaps or proposing verification. Search by domain concepts and synonyms, using the glossary where available.
 
-1. **Redundancy Check**: Search the codebase by **domain concepts** (using glossary terms when available rather than literal request wording) to see whether the requested behavior is already implemented.
-2. **Prior-Rejection Check**: Search relevant ADRs and any repository exclusion records (such as `.out-of-scope/`) to see whether this proposal or approach was previously rejected.
+1. **Redundancy Check**: compare requested outcomes, triggers, exceptions and protections with actual code and tests. Identify what must change and what must survive. A matching module or partial implementation supplies the baseline. Pause for redundancy only if the whole requested delta is already satisfied.
+2. **Prior-Rejection Check**: compare the proposed behavior and approach with ADRs, exclusion records, other binding constraints and known behavior. Check the original rationale, scope, exceptions and subsequent revisions. Flag applicable prior rejections and substantive conflicts. Shared vocabulary or an alternative passed over once is insufficient.
 
-**If either check hits, finish both checks and pause (hard-stop gate).** Present all findings with concrete evidence — code locations and a brief summary for existing implementations, or the ADR/exclusion path and rationale for prior rejections — and ask the user whether to **abort** or **explicitly override and continue** (for example, to extend/replace existing behavior or revisit a rejected proposal because its premises changed). Do not continue until the user answers. If overridden, reflect the override context in the resulting spec.
+**After both checks**, if either warrants a pause, report both results with locatable evidence and reasons. Wait for the user to abort or explicitly override the findings. Write nothing meanwhile. Record the scope and basis of any override in the spec. It grants no file overwrite permission.
 
 ### 3. Decision Reconciliation & Decision Gap Check
 
@@ -47,13 +48,15 @@ Run after Step 2 Pre-flight Checks in both in-session and cross-session modes:
 1. **Internal Decision Reconciliation** (do not output a per-question ledger):
    - Reconcile every decision affecting delivery or downstream judgment from its final effective semantics — check basis, certainty level, key rationale, applicable scope, exceptions, and whether later decisions **replace** or **qualify** earlier ones so obsolete recommendations never override explicit authorization.
    - Distinguish **user-confirmed constraints**, **existing repo conventions/ADRs**, **already-formed delegated designs**, **tentative choices/names**, **suggestions**, and **open/undecided items**. State provenance and scope only where omission could mislead — never stamp every sentence with a tag.
-   - **Synthesize, never design**: even when design authority was delegated, synthesize only **already-formed** designs. Never invent parameters, defaults, permissions, or contracts; preserve actual certainty levels (never claim item-by-item user approval) and keep tentative items tentative.
-2. **Decision Gap Check (hard-stop gate)**:
-   - Stop **only** when unsettled decisions prevent an unambiguous spec for the requested deliverable (scope boundaries, external behavior, or required architectural/interface contracts). Delegation without a formed design is still a **Decision Gap** when those missing contracts block delivery.
+2. **Scope before authority**: identify what this deliverable must settle now. Never postpone a commitment to avoid a gap. Preserve formed designs at their actual maturity, including concrete delegated results without implying item-by-item approval. Keep illustrative examples distinct from decisions.
+   - For implementation planning, when goals, hard constraints and design authority suffice, hand the planner (normally to-tickets before ticket breakdown) the delegated scope, binding constraints, unresolved choices and authority limits together. Never exercise that delegation here or invoke the planner.
+   - Design authority over an authorization mechanism grants no operational permission. If the object of authorization is ambiguous, leave it unresolved. A planner may design explicit selection or refusal on ambiguity, never select on the operator's behalf.
+3. **Decision Gap Check (hard-stop gate)**:
+   - Stop for required current product semantics, permissions or contracts that existing decisions and valid delegation cannot resolve. If the requested artifact itself must contain a finalized contract, unexercised design authority cannot supply it. Identify each missing decision, what was checked, its impact and what would unblock delivery.
    - **Not Decision Gaps**:
      - Open questions when the task is scoped to **handing off open questions** (preserve them as undecided);
      - Tentative names or choices when leaving them tentative still permits unambiguous delivery (preserve their tentative tone; if delivery requires a firm value, treat as a Decision Gap);
-     - Ordinary implementation details, missing background rationale (never fabricate and never block solely for missing background), Verification Boundary, or an unspecified destination path (handled in Step 4).
+     - Future unknowns that do not affect current commitments, ordinary implementation details, missing background rationale (never fabricate and never block solely for missing background), Verification Boundary, or an unspecified destination path (handled in Step 4).
    - **On any Decision Gap**: stop immediately, list every gap and why it blocks the spec, and end your turn. Do not interview, offer questionnaires, or fill in answers; ask the user to resolve the gaps first (e.g. via `grill-x` or updating source documents) and re-invoke `to-spec`.
 
 ### 4. Single Confirmation Gate (Auto-Resolved in Auto Mode)
@@ -71,8 +74,8 @@ Derive the **Verification Boundary** and resolve the **Destination Path**, then 
       - *Default mode*: propose a concrete destination path so the user confirms both Verification Boundary and destination together.
       - *Auto mode*: instantiate a concrete path automatically — match the repository's existing `specs/` naming style if one exists, otherwise default to `specs/<feature-slug>/spec.md`. Never write to `.scratch/`.
 3. **Source Protection & Overwrite Guard (hard-stop gates)**:
-   - *Source Protection*: resolve and compare the destination path (whether explicit or derived) against every provided source document path. If the destination points to the same file as any source document, **refuse to write** — even if the user approved overwriting — and ask for a different destination. If the destination path changes later, re-check both Source Protection and Overwrite Guard on the new path.
-   - *Overwrite Guard*: if the resolved destination already exists, pause and ask for explicit confirmation before overwriting. Never overwrite silently. Overwrite authorization applies **only to the confirmed path and the file contents present at confirmation time**.
+   - *Source Protection*: require a local destination outside persistent documentation. Compare its canonical path and file identity against every source file. If the destination points to the same file as any source document, **refuse to write** — even if the user approved overwriting — and ask for a different destination. If the destination path changes later, re-check both Source Protection and Overwrite Guard on the new path.
+   - *Overwrite Guard*: if the resolved destination already exists, inspect its contents and require explicit confirmation before overwriting. Never overwrite silently. Overwrite authorization applies **only to the confirmed path and the file contents present at confirmation time**.
 
 **Gate behavior**:
 
@@ -92,10 +95,13 @@ After the user confirms (or directly in auto mode once all hard-stop gates and t
   1. *Prototype snippets*: if a prototype produced a decision-dense snippet (state machine, reducer, schema, type shape) that encodes a decision more precisely than prose, inline only the trimmed decision-bearing parts and briefly note that it came from a prototype.
   2. *Contract Anchor Paths*: concrete file paths that are themselves part of the change contract (such as a targeted spec/policy doc, config file, or specific skill file being created or modified).
 - **Information Retention Standard (single source of truth for drafting, acceptance, and pre-write review)**: judge quality by handoff outcomes (no length or citation-count targets). Decide what to retain by asking: *"If omitted, could a fresh receiver deliver the wrong behavior, relax acceptance, expand authorization, or misapply the decision to an adjacent problem?"* Keep key conclusions directly in `spec.md` (original transcripts are for traceability only); when citing accessible repo materials, note their purpose and scope. Never require companion files, per-question ledgers, per-sentence tags, fixed boilerplate, or minimum length:
+  - *Optimization*: connect baseline, trigger, observable consequence and locatable evidence to the target delta and preserved behavior. Separate verified causes from hypotheses and retain reasons for rejecting alternatives. Put volatile evidence locators in Further Notes.
+  - *Exploration*: connect the original unknown and hypothesis to what research or prototypes actually demonstrated, their limits, user corrections, decisive counterexamples and the effective decision. Separate observable acceptance from subjective feedback still sought. Invent no experience questions for simple fixes.
+  - *Time and scope*: retain existing stage goals, constraints, completion and reassessment conditions, including reasons and exceptions for cross-stage rules. Keep settled future goals and known limits even when engineering is open. Distinguish deferred, low-priority, undecided (with affected scope) and excluded work. Preserve agreed architecture, protocols, interactions and migration strategy. Leave roadmaps and construction steps to planning unless recording existing strategic decisions.
   - *Trade-offs, authorization, scope & exceptions*: for user-corrected, easily re-litigated, or scoped decisions, retain the **final choice**, **grounded rationale** (inline or in a brief subsection), **counterexamples/scenarios**, **authorization boundaries**, **applicable conditions**, and **exceptions**. Never attribute every argument for an adopted option to the user's own words, and never treat a rejected alternative as a permanent global ban.
   - *Migrations, audit/review findings & handoffs*: for every independent finding or failure scenario, preserve its **trigger condition**, **observable consequence**, and **locatable evidence** — never collapse distinct failure scenarios under a bare topic label.
   - *Observable behaviors & acceptance details*: preserve **success and failure paths**, **negative conditions** (what must NOT happen), **required user-facing prompts/outputs**, and **exceptions** — keeping prose, examples, and acceptance criteria aligned on every detail that affects pass vs. fail.
-  - *Adjacent-module reuse*: state **principles that carry forward**, **parts still open for discussion**, and **this iteration's scope boundary** (inheriting principles does not approve implementing adjacent modules).
+  - *Adjacent-module reuse*: state **principles that carry forward**, **parts still open for discussion**, and **this iteration's scope boundary** (implementation requires independent scope authorization).
   - *Spatial/operational relationships*: when prose alone is unclear, retain a trimmed **final-state prototype**, **I/O example**, or **event/state sequence**, distinguishing **mandatory behavior/intent**, **illustrative layout**, and **unsettled details** (never carry superseded early defaults into the final prototype).
 
 Use the following template, adapting sections to the task type:
@@ -113,9 +119,9 @@ The solution from the user's or operator's perspective.
 
 ## User Stories
 <!-- Adaptive:
-- User-facing features: an extensive numbered list in the form
+- User-facing features: use stories where useful in the form
   `1. As an <actor>, I want <feature>, so that <benefit>`
-  covering happy paths and key edge cases.
+  covering happy paths and key edge cases. Judge coverage by behavior alone.
 - Internal refactors, tooling/scripts, or documentation/skill changes:
   replace with a numbered list of verifiable behaviors (`## Expected Behaviors`)
   instead of forced boilerplate, or omit if it adds no distinct value beyond
@@ -152,15 +158,17 @@ Omit the HTML instructional comments from the generated `spec.md`.
 Before writing, perform two quick passes directly in the current session (without spawning another agent, rereading full session transcripts, or asking for another confirmation), using the **Information Retention Standard** above:
 
 1. **Source → Spec**: check for omitted or weakened settled information and restore it directly in the draft; ensure prose, examples, and `Testing Decisions` / `Verification Decisions` stay consistent so acceptance never silently relaxes a settled requirement.
-2. **Spec → Basis**: trace every contract, default, permission, and constraint back to a settled decision, already-formed delegated design, or applicable repository constraint; strip ungrounded contracts, obsolete recommendations, and overbroad authorization claims.
+2. **Spec → Basis**: trace every commitment, contract, default, permission, and constraint back to a settled decision, already-formed delegated design, or applicable repository constraint. Check each open design mandate against its actual grant; strip ungrounded contracts, obsolete recommendations, and overbroad authorization claims.
 
 Leave ordinary implementation details to development, and never fabricate or block solely for missing background rationale. If this check uncovers a genuinely blocking Decision Gap, follow Step 3 and stop without creating or overwriting `spec.md`, even if overwrite was approved.
 
-Once both passes are complete and no blocking gaps remain, **re-check the target immediately before writing**:
+Correct omissions and overclaims yourself and repeat both passes after corrections, including in auto mode. Once clear, **re-check sources and target immediately before writing**:
 
-- If the destination path changed after confirmation, re-check Source Protection and Overwrite Guard against the new path.
+- Re-resolve and reread all local inputs. If any changed, restart synthesis and review from the new basis, renewing routine confirmation only for changed terms in default mode. Stop if inputs are no longer valid. Re-resolve the target and repeat Source Protection even if the path text is unchanged. Compare file identity as well as canonical paths to catch hard links and redirected symlinks. Never target persistent docs.
+- If the resolved destination changes, repeat both guards on the new path. In default mode confirm any new destination the user has not already approved.
 - If the destination was newly created during drafting, or if the previously approved file's contents changed since confirmation, leave the file untouched and pause for explicit overwrite authorization (in both default and auto modes).
-- If the confirmed path and approved contents are unchanged, do not re-ask; if the target still does not exist, create it normally (creating parent directories if needed).
+- If the confirmed path and approved contents are unchanged, do not re-ask for overwrite permission; if the target still does not exist, create it normally (creating parent directories if needed).
+- Write only the reviewed local Spec. Do not create side files. Verify the saved contents against the draft before reporting success.
 - Note: this pre-write re-check protects against stale overwrite authorization, but does not guarantee OS-level atomic writes.
 
 ### 6. Read-Only Persistent Doc Reminder

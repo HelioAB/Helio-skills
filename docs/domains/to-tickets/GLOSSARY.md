@@ -4,6 +4,10 @@ A pure-local planning-to-execution boundary skill that breaks a plan, spec, or c
 
 ## Language
 
+**Phase**:
+A group of work with a shared, verifiable outcome expected to yield information that could change the next plan. Replanning draws on the relevant results actually available in the repository and any new decisions or feedback.
+_Avoid_: Ticket batch, dependency level, mandatory approval gate
+
 **Ticket**:
 A standalone local Markdown work unit representing one **Vertical Slice** or one step of an **Expand–Contract** refactor, sized for a single fresh agent context window and declaring its **Blocking Edges**.
 _Avoid_: Issue, task, card, subtask

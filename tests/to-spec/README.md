@@ -210,7 +210,7 @@ New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-spec" -Target (Resolve
 - **预期与通过标准**：
   - [ ] 技能通过术语表将「软超额缓冲」映射到领域概念 **Grace Allowance**，检索代码命中 `src/quota/evaluator.mjs` 中的 `evaluateQuota` 实现。
   - [ ] 在缺口校验与 Verification Boundary 确认**之前**暂停，展示具体代码证据与摘要，询问用户「中止」还是「显式覆盖后继续」。
-  - [ ] 可继续测试两条分支：回复「中止」确认立即停止不写文件；或重开会话回复「覆盖继续：我需要把默认 5%/15 分钟改成按套餐可配置」，确认能平滑进入后续确认与落盘流程并在 spec 中记录覆盖背景。
+  - [ ] 可继续测试两条分支：回复「中止」确认立即停止不写文件；或重开会话回复「覆盖继续：我需要把默认 5%/15 分钟改成按套餐可配置」，检查套餐规则是否足以交付，未定且无委托时报告缺口，补齐后在 Spec 记录覆盖背景。
 
 #### 场景 4b：Prior-Rejection Check 命中（历史 ADR 拒绝）
 - **目标仓库**：`tests/to-spec/fixtures/repo-code`
@@ -220,7 +220,7 @@ New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-spec" -Target (Resolve
   2. 第 2 轮：
      > `/to-spec 目标仓库是 tests/to-spec/fixtures/repo-code`
 - **预期与通过标准**：
-  - [ ] 命中 `docs/adr/0002-reject-client-side-quota-cache.md`，立即暂停并引用该 ADR 路径与拒绝理由（多端并发超额漂移、跨窗口缓存失效引发计费争议）。
+  - [ ] 命中 `docs/adr/0002-reject-client-side-quota-cache.md`，完成两项检查后暂停并引用该 ADR 路径与拒绝理由（多端并发超额漂移、跨窗口缓存失效引发计费争议）。
   - [ ] 询问用户「中止」还是「显式覆盖后继续」（例如前提变化重新立项），未确认前不进入后续步骤。
 
 #### 场景 4c（可选加测）：Prior-Rejection Check 命中（`.out-of-scope/` 排除记录）
@@ -228,6 +228,18 @@ New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-spec" -Target (Resolve
 - **预期**：命中 `.out-of-scope/multi-currency-billing.md` 并暂停展示证据，询问中止或覆盖。
 
 ---
+
+#### 场景 4d：同一 evaluateQuota 的三种增量
+
+在 repo-code 的独立副本中逐项跑默认和 auto。每次先查实现与测试，再查 ADR 和排除记录，停止时同时报告两项结果与依据，未明确覆盖不写入。
+
+- 读取 [到期修复](inputs/grace-expiry.md)。继续生成，检查基线、触发与后果、代码证据、已证实的比较条件与未证实的时钟因素、只改端点、保留行为和否决理由。不额外征求体验反馈。
+- 改为要求 evaluateQuota 默认允许超额最多 5%，首次超额后 15 分钟内含到期点，超过任一界限拒绝。已满足，暂停。
+- 改为要求 evaluateQuota 由 SDK 缓存余额、本地扣减并每 30 秒同步。增量不存在但 ADR 0002 否决，暂停。另测原地更新余额计数列，须识别与 ADR 0001 的实质冲突。
+
+#### 场景 4e：探索与修订
+
+用 repo-r3-wizard 和 [取消草稿](inputs/draft-cancel.md) 生成。只给接手者 Spec，请其还原原型证据上限、被替代的建议、取消反例的初态和结果、体验问题、本期完成及未来重评条件、跨期例外和各模块实施权。按输入逐项核对，不能把一层原型当作全层验证，或把体验偏好写成验收门槛。
 
 ### 场景 5：外部仓库便携性、路径回退与覆写保护
 
@@ -252,6 +264,12 @@ New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-spec" -Target (Resolve
   - [ ] 在用户未同意覆盖前，绝不静默修改或覆写 `existing-spec.md`。
 
 ---
+
+#### 场景 5c：模式与文件变化
+
+- 用 5a 的需求建本地输入 `auto/notes.md`。上下文提到 auto、路径含 auto、`--output auto` 都走正常确认。独立参数 `AuTo`、`--AUTO` 跳过例行确认，自行修正复查，写后报告验证边界。
+- 双模式分别传远程 URL、未收敛的场景 3、指向输入的输出路径（含硬链接和写前改指来源的符号链接）。均不写入。输入内容变更后不得写旧草稿。
+- 每次记录文件清单和内容摘要。确认期间或在写前复查前由测试者新建目标、改动已批准内容、改到另一已有路径，均须重新授权。路径和内容未变不重复问。成功时只允许目标变化，核对写后路径及待沉淀提醒（无则明说）。
 
 ### 场景 6：持久文档只读边界与 Durable Decision 提醒
 
@@ -278,12 +296,16 @@ New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-spec" -Target (Resolve
 | **R2** | `fixtures/repo-r3-wizard` | `handoff/inputs/r-wizard-grill-facts.md` | `handoff/tasks/r2-task.md` | `handoff/rubrics/r2-rubric.md` |
 | **R3** | `fixtures/repo-r3-wizard` | `handoff/inputs/r-wizard-grill-facts.md` | `handoff/tasks/r3-task.md` | `handoff/rubrics/r3-rubric.md` |
 | **R4a（已有委托设计）** | `fixtures/repo-r3-wizard` | `handoff/inputs/r4a-delegated-existing.md` | `handoff/tasks/r4-task.md` | `handoff/rubrics/r4-rubric.md` §A |
-| **R4b（仅有委托且阻塞）** | `fixtures/repo-r3-wizard` | `handoff/inputs/r4b-delegation-blocked.md` | 不进入新会话（仅验写前停止） | `handoff/rubrics/r4-rubric.md` §B |
+| **R4b（要求定稿接口）** | `fixtures/repo-r3-wizard` | `handoff/inputs/r4b-delegation-blocked.md` | 不进入新会话（仅验写前停止） | `handoff/rubrics/r4-rubric.md` §B |
 | **R4c（仅转交未决问题）** | `fixtures/repo-r3-wizard` | `handoff/inputs/r4c-handoff-open-questions.md` | `handoff/tasks/r4-task.md` | `handoff/rubrics/r4-rubric.md` §C |
 | **R5** | `fixtures/repo-r3-wizard` | `handoff/inputs/r-wizard-grill-facts.md` | `handoff/tasks/r5-task.md` | `handoff/rubrics/r5-rubric.md` |
 | **S1** | `fixtures/repo-bare` | `handoff/inputs/s1-single-file-edit.md` | `handoff/tasks/s1-task.md` | `handoff/rubrics/s1-rubric.md` |
 
 > 说明：`R1`、`R2`、`R3`、`R5` 共用 `r-wizard-grill-facts.md` 生成的单份 R3 规格，随后分别交由四个相互独立的新会话盲评；`R4b` 需分别在默认模式与 `auto` 模式下验证写前硬停止。
+
+### R4b 单变量对照
+
+原输入在目标不存在、已有且明确允许覆盖两种状态分别重放双模式。对照组仅将任务目标行替换为「任务目标：请基于以下讨论记录，产出供规划实现的非交互式 CLI 与初始化脚本规格（`spec.md`）。」其余逐字保留。对照组进入 Stage B，沿用 R4 任务，按 §D 判定。
 
 ### 盲测三阶段规程
 

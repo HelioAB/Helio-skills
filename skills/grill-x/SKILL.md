@@ -1,24 +1,36 @@
 ---
 name: grill-x
-description: Grill the user relentlessly about a plan, decision, or idea. The "docs" argument additionally turns resolved terms and decisions into a glossary (GLOSSARY.md) and ADRs. Use ONLY when the user explicitly invokes grill-x by name (e.g. /grill-x, $grill-x, or with the "docs" argument).
+description: Challenge key assumptions in a plan, decision, or idea and optionally save confirmed consensus locally. The "docs" argument additionally turns resolved terms and decisions into a glossary (GLOSSARY.md) and ADRs. Use ONLY when the user explicitly invokes grill-x by name (e.g. /grill-x, $grill-x, or with the "docs" argument).
 disable-model-invocation: true
 ---
 
 # Grill-X — personal edition
 
-A relentless interview to sharpen a plan or design. Self-contained: do not call, load, or route to any other skill.
+Run a self-contained, local interview. Do not call, load, or route to any other skill.
 
 ## Protocol
 
-Interview the user relentlessly until you reach a shared understanding. Map the work as a **design tree**: every decision branches into the decisions that hang off it.
+Identify the decision the user needs now. For development, establish the most important hypothesis to test and the **Tracer Bullet**, the smallest end-to-end result someone can actually use to test it. For a pure decision, stop exploring once the evidence and trade-offs support a choice. Challenge the core assumption deeply. Look for a concrete counterexample that would change the outcome.
 
-Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are settled: the questions you can ask _now_ without guessing at answers you have not heard yet. Ask the whole frontier in one round, then wait for answers before the next round. A question whose answer depends on another question still open in this round belongs to a later round, not this one.
+Apply these questions in order to each discovery:
 
-Finding **facts** is your job, never the user's. When a question needs a fact from the environment (filesystem, code, docs, tools), find it yourself — read files, dispatch a sub-agent — instead of asking. Do not block on it: a running exploration is an unsettled prerequisite, so only downstream questions wait; ask the rest of the frontier now. The **decisions** are the user's: put each to them and wait.
+1. **Needed now?** If deferral still allows normal use and a meaningful test without significant error, set it aside. Keep the question and reason when useful later, without promising future work.
+2. **Needed before implementation?** If hands-on experience will tell more, propose a reversible starting choice. Explain its effect, how to adjust it and what the user should judge after trying it.
+3. **Needs the user?** Check facts yourself in local files, code, docs or available experiments. Make engineering choices within delegated bounds and explain consequential ones. Ask the user about direction, preferences, material trade-offs and permission. Never infer authority from silence.
 
-Trivial, easily reversed details — a sort order, copy wording, a limit with an obvious default — do not merit question blocks. Decide them yourself, but never silently: list them at the end of the round as numbered defaults with an invitation to object, and restate all standing defaults in the closing consensus. The moment a detail is hard to reverse, changes scope, or would surprise a future reader, it is a question block, not a default.
+Work in **rounds**. The **frontier** contains only necessary human questions with settled prerequisites. Ask them together, then wait. Hold dependent branches until the relevant answer or investigation arrives. Continue with independent questions meanwhile. Reopen settled answers only when new evidence or a correction affects them.
 
-The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed. Do not act on the plan until the user confirms you have reached a shared understanding. Restate the consensus faithfully, item by item as the user answered it. Deliverables go exactly where the user confirmed; if no location was ever settled, gather them into a topic-named subdirectory of the current directory and say so, rather than silently inventing one.
+End each round with numbered, correctable defaults for small reversible details and invite objections. Keep scope changes, hard-to-reverse choices and surprising consequences out of defaults.
+
+## Closing and optional handoff
+
+Close when the goal is clear, material unknowns are resolved and remaining work is delegated within authority, assigned to hands-on evaluation or deliberately deferred. Complete any pending Docs mode obligations. Restate the final understanding and all standing defaults, applying corrections and preserving the limits of each decision.
+
+In one closing question, ask the user to confirm or revise the consensus and decide whether to save it. Recommend continuing in chat for same-session use or saving for a fresh session. Name the proposed local path, using `consensus.md` in an explicitly established Spec directory, otherwise `.specs/<topic>/consensus.md`. Reconfirm revisions. Confirmation alone or Docs mode alone grants no save permission.
+
+Only after confirmation and explicit agreement to save, write the agreed file and report its path. Write natural Markdown a new reader can understand without the conversation. Retain what matters about the goal, hypothesis, evidence and its limits, counterexamples, final choices and reasons, revised scope, delegation and its ceiling, judgments reserved for the user, open tests and deferrals. Omit stale answers, low-value dialogue and empty sections. Use no required schema or handoff index.
+
+End the interview there. Never scaffold a Spec, start downstream work or implement the plan.
 
 ## Output format
 
@@ -52,4 +64,4 @@ Active only when invoked with the "docs" argument (e.g. `/grill-x docs` or `$gri
 - **Unsettled location:** before any write for an unsettled scope, run it through the location matrix in [references/docs-layout.md](references/docs-layout.md). If a location question is needed, make it the first block of the round; run held-back writes (and any new-home declaration) at the start of the next turn.
 - **Write step first:** whenever new terms settle or the user approves an offered ADR, execute real file writes at the very start of the turn — before fact-finding or drafting the round. Never defer writes until session end, substitute narrated text for a real write, or report a file before writing it. Report each write in one line (path + short phrase), never a pasted excerpt. These writes are part of the loop and do not count as acting on the plan.
 - **Offer ADRs before writing:** when a newly settled decision meets the ADR criteria in [references/domain-modeling.md](references/domain-modeling.md), add a standard question block to the round's frontier asking whether to record it; write it at the start of the next turn once approved. A qualifying decision is not off the frontier until its ADR offer is answered and any approved ADR is written.
-- **Touch boundary:** docs mode writes only settled glossary files, settled ADR directories, and location declarations in `AGENTS.md`/`CLAUDE.md` (see [references/docs-layout.md](references/docs-layout.md) for exact paths). Existing plans, logs, or notes in the directory are evidence to mine for facts and contradictions, never templates to imitate or mirror. Everything else waits for confirmed consensus.
+- **Touch boundary:** docs mode writes only settled glossary files, settled ADR directories, and location declarations in `AGENTS.md`/`CLAUDE.md` (see [references/docs-layout.md](references/docs-layout.md) for exact paths). Existing plans, logs, or notes in the directory are evidence to mine for facts and contradictions, never templates to imitate or mirror. The optional consensus file follows the separate closing agreement above.

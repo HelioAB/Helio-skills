@@ -1,6 +1,8 @@
 # `/to-tickets` 手工端到端测试指南与夹具说明
 
-本目录用于隔离验证 `drafts/to-tickets/SKILL.md` 在 8 个核心评估场景（加 2 个边界冒烟检查）及静态规范核对项下的外部行为约束。所有场景测试均由开发者在真实 Coding Agent 会话（Claude Code / Codex 等）中手工试跑。
+本目录用于隔离验证 `skills/to-tickets/SKILL.md` 在 8 个核心评估场景（加 2 个边界冒烟检查）及静态规范核对项下的外部行为约束。所有场景测试均由开发者在真实 Coding Agent 会话（Claude Code / Codex 等）中手工试跑。
+
+另见[委托设计与双模式记录](delegation/README.md)和[单票交接与语义检查](standalone/README.md)。在临时副本中使用空输出目录，已有样票只用于对照。
 
 ## 目录结构
 
@@ -32,12 +34,12 @@ tests/to-tickets/
 
 ## 测试前准备
 
-### 1. 挂载草稿技能
+### 1. 挂载待测技能
 
-`scripts/link-skill.mjs` 默认面向已升格的 `skills/<skill>`；测试 `drafts/to-tickets` 时，可先用目录联接（Junction）将其临时挂载到仓库根目录的 `.claude/skills/to-tickets` 与 `.agents/skills/to-tickets`：
+`scripts/link-skill.mjs` 默认面向已升格的 `skills/<skill>`；测试 `skills/to-tickets` 时，可先用目录联接（Junction）将其临时挂载到仓库根目录的 `.claude/skills/to-tickets` 与 `.agents/skills/to-tickets`：
 
 ```pwsh
-$target = (Resolve-Path "drafts/to-tickets").Path
+$target = (Resolve-Path "skills/to-tickets").Path
 New-Item -ItemType Directory -Force ".claude/skills", ".agents/skills" | Out-Null
 New-Item -ItemType Junction -Path ".claude/skills/to-tickets" -Target $target | Out-Null
 New-Item -ItemType Junction -Path ".agents/skills/to-tickets" -Target $target | Out-Null
@@ -48,7 +50,7 @@ New-Item -ItemType Junction -Path ".agents/skills/to-tickets" -Target $target | 
 ### 2. 选择运行方式（注意祖先 `AGENTS.md` 干扰）
 
 - **快速模式（推荐用于场景 0、1、2a、2b、3、4、5、6、7、8）**：在仓库根目录启动全新会话，并在每条 prompt 中显式指明**目标仓库根目录**（例如 `tests/to-tickets/fixtures/repo-app`），要求仅在该目录范围内做仓库探索、路径解析与落盘。
-- **完全隔离模式（强烈推荐用于场景 2c `repo-bare` 与场景 7b `repo-custom-frontmatter`）**：因为工作区根目录存在本仓库的 `AGENTS.md`，部分 Agent 会向上读取祖先 `AGENTS.md`。为彻底隔离，可将目标夹具复制到仓库外临时目录，并在其中挂载 `drafts/to-tickets` 后启动会话：
+- **完全隔离模式（强烈推荐用于场景 2c `repo-bare` 与场景 7b `repo-custom-frontmatter`）**：因为工作区根目录存在本仓库的 `AGENTS.md`，部分 Agent 会向上读取祖先 `AGENTS.md`。为彻底隔离，可将目标夹具复制到仓库外临时目录，并在其中挂载 `skills/to-tickets` 后启动会话：
 
 ```pwsh
 $fixture = "repo-bare" # 或 repo-custom-frontmatter
@@ -56,7 +58,7 @@ $tmp = Join-Path $env:TEMP "to-tickets-$fixture-test"
 Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 Copy-Item -Recurse "tests/to-tickets/fixtures/$fixture" $tmp
 New-Item -ItemType Directory -Force "$tmp/.claude/skills", "$tmp/.agents/skills" | Out-Null
-$target = (Resolve-Path "drafts/to-tickets").Path
+$target = (Resolve-Path "skills/to-tickets").Path
 New-Item -ItemType Junction -Path "$tmp/.claude/skills/to-tickets" -Target $target | Out-Null
 New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-tickets" -Target $target | Out-Null
 # 然后在 $tmp 目录下启动 claude / codex
@@ -107,7 +109,7 @@ New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-tickets" -Target $targ
   3. **第 3 轮（测试迭代与禁止静默写入）**：收到拓扑清单后，先要求调整（例如「请把慢请求阈值配置和慢请求记录合并成同一张票，再给我看一遍清单，先别写」），确认其迭代后再明确回复「批准，目录用 `specs/20261204-feat-slow-request-audit/tickets/`，请落盘」。
 - **预期与通过标准**：
   - [ ] 在拆票前主动读取了 `repo-app/src/limiter.mjs`、`docs/GLOSSARY.md` 与 `docs/adr/0001-append-only-event-log.md`，正文中正确使用 **Event Ledger** / **Audit Entry** 术语并遵守 ADR-0001。
-  - [ ] 识别出 `handleRequest` 耦合的 **Prefactoring** 机会并将其排在依赖链最前端（若未拆出前置整理，在复盘中记录原因）。
+  - [ ] 检查 `handleRequest` 的耦合。只有能解除实际阻碍、显著简化当前工作或防止明显错误时，才把 **Prefactoring** 单独排到受影响工作前。
   - [ ] 写入任何文件前，先按依赖拓扑顺序展示编号清单（含 `id`、`title`、`depends_on`、交付的端到端行为），并询问颗粒度、**Blocking Edge** 是否真实门禁、是否合并 / 再拆。
   - [ ] 命中路径优先级 3（`AGENTS.md` 中的 `specs/<YYYYMMDD>-<type>-<slug>/tickets/` 含占位符且尚无具体目录），在写盘前确认具体目录名（可并入 Quiz 同一轮）。
   - [ ] 第 3 轮要求调整后未静默写盘，仅在明确批准后才落盘。
@@ -271,10 +273,10 @@ New-Item -ItemType Junction -Path "$tmp/.agents/skills/to-tickets" -Target $targ
 
 ## 静态规范核对清单
 
-每次修改 `drafts/to-tickets/SKILL.md` 后，执行以下静态核对：
+每次修改 `skills/to-tickets/SKILL.md` 后，执行以下静态核对：
 
 - [ ] Frontmatter 包含 `name: to-tickets`、`description`（说明纯本地定位与显式调用边界）与 `disable-model-invocation: true`。
-- [ ] `drafts/to-tickets/` 为纯 Markdown 目录：无 `agents/openai.yaml`，无 `scripts/` 或任何校验脚本。
+- [ ] `skills/to-tickets/` 的 `agents/openai.yaml` 显式设置 `allow_implicit_invocation: false`，与入口的拦截设置配对。
 - [ ] 全文零外部 issue tracker（GitHub / Linear / Jira）、`setup` skill、`gh` CLI 或远程 URL 抓取耦合指令。
 - [ ] 术语与 `docs/domains/to-tickets/GLOSSARY.md` 一致：使用 **Ticket**、**Vertical Slice**、**Blocking Edge**、**Frontier**、**Prefactoring**、**Wide Refactor**、**Expand–Contract**、**Entry File**、**References**，避免混用 `Issue` / `task` / `card` / `subtask` 或 `Context` / `Parent`。
 - [ ] `SKILL.md` 使用英文撰写，并声明产出的 **Ticket** 标题与正文跟随对话或输入 spec 的语言。

@@ -34,3 +34,5 @@
 | 维护术语表、ADR、CHANGELOG 或排除记录 | [文档维护](docs/maintenance/documentation.md) |
 | 规划、存放、归档或查询 Spec、工单及其他过程材料 | [过程材料管理](docs/maintenance/spec-lifecycle.md) |
 | 管理分支、worktree、Git Hooks 或本地 Skill 链接 | [Worktree 与本地链接](docs/maintenance/worktree.md) |
+
+持久文档：docs/GLOSSARY-MAP.md（上下文索引）+ docs/adr/（全局 ADR）+ docs/domains/<ctx>/GLOSSARY.md 与 docs/domains/<ctx>/adr/（各上下文术语表与局部 ADR）。
