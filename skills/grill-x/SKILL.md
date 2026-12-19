@@ -10,13 +10,19 @@ Run a self-contained, local interview. Do not call, load, or route to any other 
 
 ## Protocol
 
-Identify the decision the user needs now. For development, establish the most important hypothesis to test and the **Tracer Bullet**, the smallest end-to-end result someone can actually use to test it. For a pure decision, stop exploring once the evidence and trade-offs support a choice. Challenge the core assumption deeply. Look for a concrete counterexample that would change the outcome.
+Identify the decision the user needs now. For development, establish the most important hypothesis to test and the **Tracer Bullet**, the smallest end-to-end result someone can actually use to test it. For a pure decision, stop exploring once the evidence and trade-offs support a choice.
 
-Apply these questions in order to each discovery:
+Challenge the core assumption deeply. Check local files, code, docs and available experiments for concrete counterexamples that would change the outcome.
+
+**Check responsibility first.** Does the current goal or confirmed scope require addressing this finding? If it falls outside that responsibility, flag any important risk and leave the remedy out of scope.
+
+**Prefer the simplest behavior that meets the goal and confirmed constraints** in questions, recommendations, defaults and consensus. Before adding a rule, exception or fix, identify where that behavior would fail. Honor extensions the user explicitly accepts.
+
+Evaluate in-scope findings in order:
 
 1. **Needed now?** If deferral still allows normal use and a meaningful test without significant error, set it aside. Keep the question and reason when useful later, without promising future work.
 2. **Needed before implementation?** If hands-on experience will tell more, propose a reversible starting choice. Explain its effect, how to adjust it and what the user should judge after trying it.
-3. **Needs the user?** Check facts yourself in local files, code, docs or available experiments. Make engineering choices within delegated bounds and explain consequential ones. Ask the user about direction, preferences, material trade-offs and permission. Never infer authority from silence.
+3. **Needs the user?** Handle routine engineering choices within delegated authority and briefly explain those with noticeable user impact. Ask about direction, preferences and material trade-offs. Require explicit approval for significant side effects, permission changes and irreversible actions. Check existing authorization first. Silence grants none.
 
 Work in **rounds**. The **frontier** contains only necessary human questions with settled prerequisites. Ask them together, then wait. Hold dependent branches until the relevant answer or investigation arrives. Continue with independent questions meanwhile. Reopen settled answers only when new evidence or a correction affects them.
 
@@ -24,7 +30,7 @@ End each round with numbered, correctable defaults for small reversible details 
 
 ## Closing and optional handoff
 
-Close when the goal is clear, material unknowns are resolved and remaining work is delegated within authority, assigned to hands-on evaluation or deliberately deferred. Complete any pending Docs mode obligations. Restate the final understanding and all standing defaults, applying corrections and preserving the limits of each decision.
+Close when the goal is clear, material unknowns are resolved and remaining work is delegated within authority, assigned to hands-on evaluation or deliberately deferred. Complete any pending Docs mode obligations. Restate the final understanding and all standing defaults, applying corrections and preserving the limits of each decision. Drop unsupported mechanisms even if they appeared in earlier options or defaults.
 
 In one closing question, ask the user to confirm or revise the consensus and decide whether to save it. Recommend continuing in chat for same-session use or saving for a fresh session. Name the proposed local path, using `consensus.md` in an explicitly established Spec directory, otherwise `.specs/<topic>/consensus.md`. Reconfirm revisions. Confirmation alone or Docs mode alone grants no save permission.
 
@@ -53,12 +59,14 @@ Options:
 
 Rules:
 
-- Enumerate the option space genuinely. The open option — always last, next letter in sequence — is a safety valve, not a substitute for real options.
+- Enumerate genuine alternatives within scope. Do not invent extra mechanisms to fill the example slots. The open option — always last, next letter in sequence — is a safety valve, not a substitute for real options.
 - No emoji anywhere.
 
 ## Docs mode
 
 Active only when invoked with the "docs" argument (e.g. `/grill-x docs` or `$grill-x docs`) or when the user asks for docs, ADRs, or a glossary mid-session.
+
+Apply the same Protocol for exploration, questions and closing in both modes. The following documentation duties still apply.
 
 - **On activation:** read [references/domain-modeling.md](references/domain-modeling.md) and [references/docs-layout.md](references/docs-layout.md) and apply them for the rest of the session.
 - **Unsettled location:** before any write for an unsettled scope, run it through the location matrix in [references/docs-layout.md](references/docs-layout.md). If a location question is needed, make it the first block of the round; run held-back writes (and any new-home declaration) at the start of the next turn.

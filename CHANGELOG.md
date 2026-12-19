@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `to-tickets` now checks whether independent implementations can pass their
+  own tests yet fail together. It weighs debugging effort against handoff costs
+  and replays counterexamples before writing tickets.
 - Keep global command registration with `npm link` and limit skill distribution to
   the target project. Drop `--scope project`, use `--target` for another project,
   and manage global skills manually. Both old `--scope` values now fail explicitly.

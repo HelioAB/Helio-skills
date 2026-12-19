@@ -2,7 +2,7 @@
 
 本目录用于隔离验证 `skills/to-tickets/SKILL.md` 在 8 个核心评估场景（加 2 个边界冒烟检查）及静态规范核对项下的外部行为约束。所有场景测试均由开发者在真实 Coding Agent 会话（Claude Code / Codex 等）中手工试跑。
 
-另见[委托设计与双模式记录](delegation/README.md)和[单票交接与语义检查](standalone/README.md)。在临时副本中使用空输出目录，已有样票只用于对照。
+另见[委托设计与双模式记录](delegation/README.md)、[单票交接与语义检查](standalone/README.md)和[独立施工与反例回归](independent-execution/README.md)。在临时副本中使用空输出目录，已有样票只用于对照。
 
 ## 目录结构
 
