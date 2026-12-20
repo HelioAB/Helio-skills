@@ -44,3 +44,4 @@ P-005 R5 用户只想在创建工作树时复制个人配置快照。发现旧�
 - [入口协议](../../skills/grill-x/SKILL.md)的 Protocol、Closing 和 Docs mode，以及[领域建模指引](../../skills/grill-x/references/domain-modeling.md)的 During the session，分别定位现有筛选、交接保护和边界场景提问要求。
 - [R5 共识与证据索引](consensus.md)列出原始需求、反馈及访谈记录的本地路径。上表可按题号追溯，无需外部项目材料即可走查。[R4 复盘第 4 节](../tracer-bullet-handoff/qa-06-real-run.md#4-grill-x--找到假设很快按假设筛选问题不够稳定)补充了调查价值、范围判断及用户评价。
 - [grill-x 术语表](../../docs/domains/grill-x/GLOSSARY.md)定义收敛、Tracer Bullet 和交接文档。[ADR-0005](../../docs/adr/0005-optional-consensus-handoff.md)规定按需交接与独立调用，[ADR-0004](../../docs/adr/0004-extract-init-agent-workspace-cli.md)界定工作区初始化归属。
+- [Skills Wizard 真实访谈复盘](qa-real-run.md)记录了追问引出的新需求、实验排除的疑虑和收尾修订，附原始反馈、访谈及共识快照。
