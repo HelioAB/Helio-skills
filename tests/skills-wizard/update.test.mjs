@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -162,4 +163,89 @@ test('跨工作树副本按各自来源判断更新，最新副本不被其他�
   assert.match(runFrom(mainRepo, 'update', '--target', project, '--yes'), /没有过期副本/)
   assert.equal(read(join(b, 'to-spec', 'SKILL.md')), 'keep-unknown')
   assert.equal(read(join(b, 'to-spec', '.helio-origin.json')), unknownRaw)
+})
+
+test('main 快捷更新包含开发独有项，复核末项失败时首项不写', async t => {
+  const { repo, project, a, b, run } = fixture(t)
+  git(repo, 'init', '-qb', 'main')
+  git(repo, 'add', 'cli', 'catalog.json')
+  commit(repo)
+  const dev = join(project, 'dev')
+  git(repo, 'worktree', 'add', '-qb', 'dev', dev)
+  const extra = join(dev, 'skills/dev-only')
+  mkdirSync(extra)
+  writeFileSync(join(extra, 'SKILL.md'), 'old')
+  const catalog = JSON.parse(read(join(dev, 'catalog.json')))
+  catalog.skills['dev-only'] = { categories: ['general'] }
+  writeFileSync(join(dev, 'catalog.json'), JSON.stringify(catalog))
+  commit(dev)
+  execFileSync(process.execPath, [join(dev, 'cli/index.mjs'), '--category', 'general', '--mode', 'copy', '--yes'], { cwd: project })
+  const names = ['dev-only', 'research']
+  const write = text => {
+    for (const name of names) writeFileSync(join(dev, 'skills', name, 'SKILL.md'), text)
+  }
+  write('committed')
+  const sha = commit(dev)
+  write('working')
+  const { prepare, execute } = await import(pathToFileURL(join(repo, 'cli/sync.mjs')))
+  const { updateRequests } = await import(pathToFileURL(join(repo, 'cli/actions.mjs')))
+  const env = { root: project, hosts: [a] }
+  const plan = prepare(env, updateRequests(env))
+  assert.deepEqual(plan.changes.map(e => e.name), names)
+  rmSync(join(dev, 'skills/research/SKILL.md'))
+  assert.throws(() => execute(plan))
+  assert.equal(read(join(a, 'dev-only/SKILL.md')), 'old')
+  write('working')
+  run('update', '--host', a, '--yes')
+  for (const name of names) {
+    assert.equal(read(join(a, name, 'SKILL.md')), 'working')
+    const marker = JSON.parse(read(join(a, name, '.helio-origin.json')))
+    assert.equal(marker.sourceRepo, dev)
+    assert.equal(marker.sourceCommit, sha)
+    assert.notEqual(read(join(b, name, 'SKILL.md')), 'working')
+  }
+  assert.doesNotMatch(run('status', '--host', a), /outdated/)
+})
+
+test('详情刷新可撤销，换源、转换和卸载仅保留最终目标', async t => {
+  const { repo, project, a, skill, run } = fixture(t)
+  git(repo, 'init', '-qb', 'main')
+  commit(repo)
+  const dev = join(project, 'dev')
+  git(repo, 'worktree', 'add', '-qb', 'dev', dev)
+  run('--category', 'general', '--mode', 'copy', '--host', a, '--yes')
+  writeFileSync(join(skill('research'), 'SKILL.md'), 'new')
+  commit(repo)
+  const { createManageModel, manageDetail, buildManageItems } = await import('../../cli/picker.mjs')
+  const { loadCatalog } = await import('../../cli/catalog.mjs')
+  const { scanBaseline } = await import('../../cli/state.mjs')
+  const { worktrees } = await import('../../cli/git.mjs')
+  const sources = worktrees(repo)
+  const env = { root: project, hosts: [a] }
+  const model = createManageModel(loadCatalog(repo), scanBaseline(env, sources), env, sources,
+    sources.find(wt => wt.branch === 'main'))
+  const choose = label => {
+    const detail = manageDetail(model, 'research')
+    const index = detail.items.findIndex(item => item.label === label)
+    assert.ok(index >= 0)
+    for (let i = 0; i < index; i++) detail.key('down')
+    detail.selectCurrent()
+    assert.ok(detail.save().saved)
+  }
+  choose('更新副本')
+  assert.equal(buildManageItems(model)[0].refresh, true)
+  const pending = model.snapshot()
+  choose('更新副本')
+  assert.deepEqual(buildManageItems(model), [])
+  for (const action of ['dev', '链接', '卸载']) {
+    model.restore(pending)
+    if (action === '卸载') model.uncheckAll('research')
+    else choose(action)
+    const items = buildManageItems(model)
+    assert.equal(items.length, 1)
+    assert.ok(!items[0].refresh)
+    if (action === '卸载') assert.equal(items[0].installed, false)
+    if (action === 'dev') assert.equal(items[0].source.path, dev)
+    if (action === '链接') assert.equal(items[0].mode, 'link')
+  }
 })

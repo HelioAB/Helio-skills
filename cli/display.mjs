@@ -21,6 +21,16 @@ export function short(env, path) {
   return isAbsolute(rel) || rel === '..' || rel.startsWith('..' + sep) ? path : rel || '.'
 }
 
+export function hostTag(env, host) {
+  const rel = short(env, host).replace(/\\/g, '/')
+  const compact = rel === '.agents/skills' ? '.agents'
+    : rel === '.claude/skills' ? '.claude'
+    : rel
+  if (compact === rel) return rel
+  const collision = env.hosts.some(other => other !== host && short(env, other).replace(/\\/g, '/') === compact)
+  return collision ? rel : compact
+}
+
 export function summary(env) {
   const entries = scan(env)
   const sections = new Map()

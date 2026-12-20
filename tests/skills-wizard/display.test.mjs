@@ -30,7 +30,7 @@ test('预览区分模式转换、卸载和不变项', t => {
   const { project, a } = fixture(t)
   mkdirSync(a, { recursive: true })
   link(origin('research'), join(a, 'research'))
-  const show = mode => preview(prepare(target({ target: project }), [{ host: a, name: 'research', mode }], 'skip'))
+  const show = mode => preview(prepare(target({ target: project }), [{ host: a, name: 'research', mode }]))
   assert.equal(show('link'), '')
   assert.match(show('copy'), /链接 → 独立副本.*research/)
   assert.match(show('remove'), /链接 → 卸载.*research/)

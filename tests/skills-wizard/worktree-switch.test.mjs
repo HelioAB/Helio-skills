@@ -55,7 +55,7 @@ test('空项目直接从开发 worktree 链接未提交修改，重复选择不�
   const { loadCatalog } = await load('catalog')
   const { worktrees } = await load('git')
   const { scan, target } = await load('state')
-  const { switchLinks, prepare, execute } = await load('sync')
+  const { switchSources, prepare, execute } = await load('sync')
 
   const sources = worktrees()
   const devSource = sources.find(w => w.branch === 'feat/demo')
@@ -68,8 +68,8 @@ test('空项目直接从开发 worktree 链接未提交修改，重复选择不�
 
   // Empty project links to-spec and demo-only directly from devWt
   const env = target({ target: emptyProj })
-  const { requests } = switchLinks(env, scan(env), ['to-spec', 'demo-only'], devSource)
-  const plan = prepare(env, requests, 'skip')
+  const requests = switchSources(env, scan(env), ['to-spec', 'demo-only'], devSource)
+  const plan = prepare(env, requests)
   assert.equal(plan.changes.length, 4)
   execute(plan, () => {})
 
@@ -82,18 +82,18 @@ test('空项目直接从开发 worktree 链接未提交修改，重复选择不�
   assert.equal(read(join(linkPath, 'SKILL.md')), 'uncommitted-v2')
 
   // Repeating identical selection produces no changes and preserves symlink inode
-  const again = prepare(env, switchLinks(env, scan(env), ['to-spec', 'demo-only'], devSource).requests, 'skip')
+  const again = prepare(env, switchSources(env, scan(env), ['to-spec', 'demo-only'], devSource))
   assert.equal(again.changes.length, 0)
   assert.equal(lstatSync(linkPath).ino, inoBefore)
 })
 
-test('已配置项目按 Skill 切换 4 个链接保留其余 6 个，可单宿主切回 main，保护冲突与副本', async t => {
+test('已配置项目按 Skill 切换 4 个链接保留其余 6 个，可单宿主切回 main，保留冲突并覆盖异源副本', async t => {
   const { mainRepo, devWt, otherClone, proj, sha } = setup(t)
   const load = file => import(pathToFileURL(join(mainRepo, 'cli', file + '.mjs')))
   const { loadCatalog } = await load('catalog')
   const { worktrees } = await load('git')
   const { scan, target } = await load('state')
-  const { batch, switchLinks, prepare, execute } = await load('sync')
+  const { batch, switchSources, prepare, execute } = await load('sync')
   const { preview } = await load('wizard')
 
   const sources = worktrees()
@@ -104,7 +104,7 @@ test('已配置项目按 Skill 切换 4 个链接保留其余 6 个，可单宿�
   assert.equal(engNames.length, 5)
 
   // Install 5 engineering skills from main across both hosts (10 links)
-  execute(prepare(env, batch(env, engNames, 'link', mainSource), 'exclude'), () => {})
+  execute(prepare(env, batch(env, engNames, 'link', mainSource)), () => {})
   const a = join(proj, '.agents/skills')
   const b = join(proj, '.claude/skills')
   const beforeIno = new Map()
@@ -113,8 +113,8 @@ test('已配置项目按 Skill 切换 4 个链接保留其余 6 个，可单宿�
   }
 
   // Switch only to-spec and to-tickets to feat/demo
-  const sw = switchLinks(env, scan(env), ['to-spec', 'to-tickets'], devSource)
-  const plan = prepare(env, sw.requests, 'exclude')
+  const sw = switchSources(env, scan(env), ['to-spec', 'to-tickets'], devSource)
+  const plan = prepare(env, sw)
   assert.equal(plan.changes.length, 4)
   const text = preview(plan)
   assert.ok(text.includes('main → feat/demo') && text.includes('to-spec') && text.includes('to-tickets'), text)
@@ -132,14 +132,14 @@ test('已配置项目按 Skill 切换 4 个链接保留其余 6 个，可单宿�
 
   // Switch ONLY .agents/skills back to main
   const envA = target({ target: proj, host: ['.agents/skills'] })
-  const backPlan = prepare(envA, switchLinks(envA, scan(envA), ['to-spec', 'to-tickets'], mainSource).requests, 'exclude')
+  const backPlan = prepare(envA, switchSources(envA, scan(envA), ['to-spec', 'to-tickets'], mainSource))
   assert.equal(backPlan.changes.length, 2)
   execute(backPlan, () => {})
   assert.equal(realpathSync(join(a, 'to-spec')), join(mainRepo, 'skills/to-spec'))
   assert.equal(realpathSync(join(b, 'to-spec')), join(devWt, 'skills/to-spec'))
   assert.ok(existsSync(join(devWt, 'skills/to-spec/SKILL.md')))
 
-  // Conflicts and managed copy protection
+  // A conflict does not block switching another managed copy.
   const copyDir = join(a, 'skill-craft')
   mkdirSync(copyDir)
   writeFileSync(join(copyDir, 'SKILL.md'), 'local-copy')
@@ -148,12 +148,15 @@ test('已配置项目按 Skill 切换 4 个链接保留其余 6 个，可单宿�
     sourceCommit: sha, copiedAt: new Date().toISOString()
   }))
   link(join(otherClone, 'skills/research'), join(a, 'demo-only'))
-  const mixed = switchLinks(envA, scan(envA), ['skill-craft', 'demo-only'], devSource)
-  assert.equal(mixed.skippedCopies.length, 1)
-  const mixedPlan = prepare(envA, mixed.requests, 'exclude')
+  const mixed = switchSources(envA, scan(envA), ['skill-craft', 'demo-only'], devSource)
+  const mixedPlan = prepare(envA, mixed)
   assert.equal(mixedPlan.conflicts.length, 1)
-  assert.equal(mixedPlan.changes.length, 0)
+  assert.equal(mixedPlan.copies, 1)
   assert.equal(read(join(copyDir, 'SKILL.md')), 'local-copy')
+  execute(mixedPlan, () => {})
+  assert.equal(read(join(copyDir, 'SKILL.md')), 'main:skill-craft')
+  assert.equal(JSON.parse(read(join(copyDir, '.helio-origin.json'))).sourceRepo, devWt)
+  assert.equal(realpathSync(join(a, 'demo-only')), join(otherClone, 'skills/research'))
 })
 
 test('预览后来源换分支或被移除时在首项写入前整批停止', async t => {
@@ -161,7 +164,7 @@ test('预览后来源换分支或被移除时在首项写入前整批停止', as
   const load = file => import(pathToFileURL(join(mainRepo, 'cli', file + '.mjs')))
   const { worktrees } = await load('git')
   const { scan, target } = await load('state')
-  const { switchLinks, prepare, execute } = await load('sync')
+  const { switchSources, prepare, execute } = await load('sync')
 
   git(emptyProj, 'init', '-q')
   const exclude = join(emptyProj, '.git/info/exclude')
@@ -170,7 +173,7 @@ test('预览后来源换分支或被移除时在首项写入前整批停止', as
   const devSource = worktrees().find(w => w.branch === 'feat/demo')
 
   // Case 1: source worktree switches branch after prepare()
-  const plan1 = prepare(env, switchLinks(env, scan(env), ['to-spec', 'to-tickets'], devSource).requests, 'exclude')
+  const plan1 = prepare(env, switchSources(env, scan(env), ['to-spec', 'to-tickets'], devSource))
   git(devWt, 'checkout', '-q', '-b', 'feat/other')
   assert.throws(() => execute(plan1, () => {}), /来源 worktree 已失效或已切换分支/)
   assert.ok(!existsSync(join(emptyProj, '.agents/skills')))
@@ -178,19 +181,19 @@ test('预览后来源换分支或被移除时在首项写入前整批停止', as
 
   // Case 2: source worktree removed after prepare()
   const otherSource = worktrees().find(w => w.branch === 'feat/other')
-  const plan2 = prepare(env, switchLinks(env, scan(env), ['to-spec'], otherSource).requests, 'exclude')
+  const plan2 = prepare(env, switchSources(env, scan(env), ['to-spec'], otherSource))
   rmSync(devWt, { recursive: true, force: true })
   assert.throws(() => execute(plan2, () => {}), /来源 worktree 已失效或已切换分支/)
   assert.ok(!existsSync(join(emptyProj, '.agents/skills')))
   assert.equal(read(exclude), excludeBefore)
 })
 
-test('显式勾选已有同源链接时，入口失效阻止整批写入，清单失效也阻止仅同步忽略规则', async t => {
+test('显式勾选已有同源链接时，入口或清单失效阻止整批写入且不修改忽略规则', async t => {
   const { mainRepo, devWt, proj } = setup(t)
   const load = file => import(pathToFileURL(join(mainRepo, 'cli', file + '.mjs')))
   const { worktrees } = await load('git')
   const { scan, target } = await load('state')
-  const { switchLinks, prepare, execute } = await load('sync')
+  const { switchSources, prepare, execute } = await load('sync')
   const env = target({ target: proj, host: ['.agents/skills'] })
   const [host] = env.hosts
   const devSource = worktrees().find(w => w.branch === 'feat/demo')
@@ -200,12 +203,12 @@ test('显式勾选已有同源链接时，入口失效阻止整批写入，清�
   const ino = lstatSync(existing).ino
   const exclude = join(proj, '.git/info/exclude')
   const before = read(exclude)
-  const preview = names => prepare(env, switchLinks(env, scan(env), names, devSource).requests, 'exclude')
+  const preview = names => prepare(env, switchSources(env, scan(env), names, devSource))
   const mixed = preview(['to-tickets', 'to-spec'])
-  const ignoresOnly = preview(['to-spec'])
+  const unchangedOnly = preview(['to-spec'])
   assert.equal(mixed.changes.length, 1)
-  assert.equal(ignoresOnly.changes.length, 0)
-  assert.equal(ignoresOnly.edits.length, 1)
+  assert.equal(unchangedOnly.changes.length, 0)
+  assert.equal('edits' in unchangedOnly, false)
 
   const entry = join(devWt, 'skills/to-spec/SKILL.md')
   const body = read(entry)
@@ -213,7 +216,7 @@ test('显式勾选已有同源链接时，入口失效阻止整批写入，清�
   assert.throws(() => execute(mixed, () => {}), /来源 skill 已失效/)
   writeFileSync(entry, body)
   rmSync(join(devWt, 'catalog.json'))
-  assert.throws(() => execute(ignoresOnly, () => {}), /来源清单已失效/)
+  assert.throws(() => execute(unchangedOnly, () => {}), /来源清单已失效/)
   assert.equal(lstatSync(existing).ino, ino)
   assert.equal(realpathSync(existing), join(devWt, 'skills/to-spec'))
   assert.ok(!existsSync(join(host, 'to-tickets')))
@@ -228,7 +231,7 @@ test('预览后来源清单或入口文件失效时在首项写入前整批停�
     const load = file => import(pathToFileURL(join(mainRepo, 'cli', file + '.mjs')))
     const { worktrees } = await load('git')
     const { scan, target } = await load('state')
-    const { switchLinks, prepare, execute } = await load('sync')
+    const { switchSources, prepare, execute } = await load('sync')
 
     git(emptyProj, 'init', '-q')
     const exclude = join(emptyProj, '.git/info/exclude')
@@ -236,9 +239,9 @@ test('预览后来源清单或入口文件失效时在首项写入前整批停�
     const env = target({ target: emptyProj })
     const devSource = worktrees().find(w => w.branch === 'feat/demo')
 
-    const plan = prepare(env, switchLinks(env, scan(env), ['to-spec', 'to-tickets'], devSource).requests, 'exclude')
+    const plan = prepare(env, switchSources(env, scan(env), ['to-spec', 'to-tickets'], devSource))
     assert.equal(plan.changes.length, 4)
-    assert.equal(plan.edits.length, 1)
+    assert.equal('edits' in plan, false)
 
     if (scenario === 'missing-entry') {
       // Remove SKILL.md of second skill while keeping its directory
@@ -263,14 +266,48 @@ test('预览后来源清单或入口文件失效时在首项写入前整批停�
   const load = file => import(pathToFileURL(join(mainRepo, 'cli', file + '.mjs')))
   const { worktrees } = await load('git')
   const { scan, target } = await load('state')
-  const { switchLinks, prepare, execute } = await load('sync')
+  const { switchSources, prepare, execute } = await load('sync')
 
   git(emptyProj, 'init', '-q')
   const env = target({ target: emptyProj })
   const devSource = worktrees().find(w => w.branch === 'feat/demo')
-  const plan = prepare(env, switchLinks(env, scan(env), ['to-spec', 'to-tickets'], devSource).requests, 'exclude')
+  const plan = prepare(env, switchSources(env, scan(env), ['to-spec', 'to-tickets'], devSource))
   writeFileSync(join(devWt, 'skills', 'to-spec', 'SKILL.md'), 'edited-after-preview')
   execute(plan, () => {})
   assert.equal(read(join(emptyProj, '.agents/skills/to-spec/SKILL.md')), 'edited-after-preview')
   assert.equal(read(join(emptyProj, '.claude/skills/to-tickets/SKILL.md')), 'main:to-tickets')
+})
+
+test('批选保留选择时清单，末项同源过期副本变动时首项也不写', async t => {
+  const { mainRepo, devWt, proj, sha } = setup(t)
+  const load = file => import(pathToFileURL(join(mainRepo, 'cli', file + '.mjs')))
+  const { loadCatalog } = await load('catalog')
+  const { worktrees } = await load('git')
+  const { scan, target } = await load('state')
+  const { switchSources, prepare, execute } = await load('sync')
+  const env = target({ target: proj, host: ['.agents/skills'] })
+  const [host] = env.hosts
+  const source = worktrees().find(w => w.path === devWt)
+  const copy = join(host, 'to-spec')
+  mkdirSync(copy, { recursive: true })
+  writeFileSync(join(copy, 'SKILL.md'), 'local edits')
+  writeFileSync(join(copy, '.helio-origin.json'), JSON.stringify({
+    managedBy: 'helio-skills', sourceRepo: devWt, skill: 'to-spec',
+    sourceCommit: sha, copiedAt: new Date().toISOString()
+  }))
+  git(devWt, 'add', 'skills', 'catalog.json')
+  git(devWt, 'commit', '-qm', 'advance dev')
+  const catalog = loadCatalog(devWt)
+  const items = switchSources(env, scan(env), ['demo-only', 'to-spec'], source, catalog)
+  const plan = prepare(env, items)
+  assert.deepEqual(plan.changes.map(item => item.name), ['demo-only'])
+  const manifest = join(devWt, 'catalog.json')
+  writeFileSync(manifest, catalog.raw + '\n')
+  assert.throws(() => prepare(env, items), /清单内容已变化/)
+  assert.throws(() => execute(plan), /清单内容已变化/)
+  writeFileSync(manifest, catalog.raw)
+  rmSync(copy, { recursive: true })
+  link(join(devWt, 'skills/to-spec'), copy)
+  assert.throws(() => execute(plan), /目标已变化/)
+  assert.ok(!existsSync(join(host, 'demo-only')))
 })

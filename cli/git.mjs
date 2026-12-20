@@ -36,12 +36,13 @@ export function verifyWorktree(wtPath, expectedBranch, expectedCommon) {
   }
 }
 
-export function worktrees(root = source) {
+export function worktrees(root = source, { strict = false, requireVerified = false } = {}) {
   let common, raw
   try {
     common = commonDir(root)
     raw = gitRaw(root, 'worktree', 'list', '--porcelain', '-z')
-  } catch {
+  } catch (error) {
+    if (strict) throw error
     return [{ path: realpathSync(root), branch: '' }]
   }
   const list = []
@@ -51,6 +52,7 @@ export function worktrees(root = source) {
       if (current.path && current.branch && !current.detached && !current.bare && !current.prunable) {
         const verified = verifyWorktree(current.path, current.branch, common)
         if (verified) list.push(verified)
+        else if (requireVerified) throw Error('无法核实来源 worktree ' + current.path)
       }
       current = {}
       continue
@@ -62,6 +64,32 @@ export function worktrees(root = source) {
     else if (line.startsWith('prunable')) current.prunable = true
   }
   return list
+}
+
+export function mainWorktree(sources = worktrees()) {
+  const matches = sources.filter(wt => wt.branch === 'main')
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+export function requireMainWorktree(sources = worktrees()) {
+  const matches = sources.filter(wt => wt.branch === 'main')
+  if (matches.length !== 1)
+    throw Error('无法唯一确定 main 分支 worktree，请先检出或明确选择来源')
+  return matches[0]
+}
+
+export function isPreManifestTree(root) {
+  try {
+    const real = realpathSync(root)
+    if (realpathSync(git(real, 'rev-parse', '--show-toplevel')) !== real) return false
+    git(real, 'rev-parse', '--verify', 'HEAD')
+    if (git(real, 'rev-parse', '--is-shallow-repository') !== 'false') return false
+    const count = Number(git(real, 'rev-list', '--count', 'HEAD'))
+    if (!Number.isInteger(count) || count < 1) return false
+    return git(real, 'rev-list', '-n', '1', 'HEAD', '--', 'catalog.json') === ''
+  } catch {
+    return false
+  }
 }
 
 export function defaultSource(root = source) {
@@ -76,9 +104,12 @@ export function freshness({ marker, name, source: entrySource }) {
   if (!root || !marker?.sourceCommit) return 'unknown'
   try {
     const current = head(root)
-    if (marker.sourceCommit === current) return 'up-to-date'
-    const tree = sha => git(root, 'rev-parse', '--verify', sha + ':skills/' + name)
-    return tree(marker.sourceCommit) === tree(current) ? 'up-to-date' : 'outdated'
+    const tree = sha => {
+      const id = git(root, 'rev-parse', '--verify', sha + '^{commit}:skills/' + name)
+      return git(root, 'rev-parse', '--verify', id + '^{tree}')
+    }
+    const latest = tree(current)
+    return marker.sourceCommit === current || tree(marker.sourceCommit) === latest ? 'up-to-date' : 'outdated'
   } catch {
     return 'unknown'
   }

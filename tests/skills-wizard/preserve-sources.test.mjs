@@ -56,34 +56,33 @@ function setup(t) {
   return { mainRepo, devWt, devSha, project, a, b, run }
 }
 
-test('日常增装保留混合来源与副本修改，统一转换按各自来源，清单外项可单独保留或卸载', async t => {
+test('Manage 保留混合来源与副本修改，详情单改属性按各自来源，已装开发独有项在全部 skill 可编辑卸载', async t => {
   const { mainRepo, devWt, devSha, project, a, b, run } = setup(t)
   const load = file => import(pathToFileURL(join(mainRepo, 'cli', file + '.mjs')))
   const { loadCatalog } = await load('catalog')
-  const { scan, target } = await load('state')
-  const { selection, level } = await load('picker')
-  const { desired, prepare, execute } = await load('sync')
+  const { scanBaseline, target } = await load('state')
+  const { worktrees, requireMainWorktree } = await load('git')
+  const { createManageModel, manageLevel, manageDetail, buildManageItems } = await load('picker')
+  const { prepare, execute } = await load('sync')
   const { preview } = await load('wizard')
 
-  const catalog = loadCatalog()
+  const sources = worktrees()
+  const mainSource = requireMainWorktree(sources)
+  const catalog = loadCatalog(mainSource.path)
   const env = target({ target: project })
-  const entries = scan(env)
 
-  // 1. Picker separates catalog items and out-of-catalog managed items
-  const model = selection(catalog, entries, env)
-  assert.deepEqual([...model.selected], ['research'])
-  assert.deepEqual([...model.keptExtras], ['demo-only'])
-  const topText = level(model).lines(plain).join('\n')
-  assert.match(topText, /◩ 1\/7  全部 skill/)
-  assert.match(topText, /◼ 1\/1  当前清单外已安装/)
-  const extraGroup = model.groups.find(g => g.extra)
-  const extraText = level(model, extraGroup).lines(plain).join('\n')
-  assert.ok(extraText.includes('demo-only') && extraText.includes('.agents/skills') && extraText.includes('feat/demo'), extraText)
+  // 1. Manage includes installed dev-only (demo-only) in 全部 skill (no separate extra group)
+  const model = createManageModel(catalog, scanBaseline(env, sources), env, sources, mainSource)
+  const topText = manageLevel(model).lines(plain).join('\n')
+  assert.match(topText, /◩ 2\/8  全部 skill/)
+  assert.doesNotMatch(topText, /当前清单外已安装/)
+  const allGroup = model.groups.find(g => g.id === 'all')
+  const allText = manageLevel(model, allGroup).lines(plain).join('\n')
+  assert.ok(allText.includes('demo-only') && allText.includes('feat/demo') && allText.includes('仅 .agents'), allText)
 
   // 2. Add to-spec across both hosts -> preserves research sources and demo-only in host a only
-  const addChoice = desired(env, catalog, entries, ['research', 'to-spec'], 'link', ['demo-only'])
-  assert.equal(addChoice.conversions, 0)
-  execute(prepare(env, addChoice.additionsOnly, 'skip'), () => {})
+  model.toggleSkill('to-spec')
+  execute(prepare(env, buildManageItems(model)), () => {})
   assert.equal(realpathSync(join(a, 'research')), join(mainRepo, 'skills/research'))
   assert.equal(realpathSync(join(b, 'research')), join(devWt, 'skills/research'))
   assert.equal(realpathSync(join(a, 'to-spec')), join(mainRepo, 'skills/to-spec'))
@@ -91,7 +90,7 @@ test('日常增装保留混合来源与副本修改，统一转换按各自来�
   assert.equal(realpathSync(join(a, 'demo-only')), join(devWt, 'skills/demo-only'))
   assert.ok(!existsSync(join(b, 'demo-only')))
 
-  // 3. Local edit in managed copy is preserved during additionsOnly; unified conversion converts by each item's own source
+  // 3. Local edit in managed copy is preserved when adding another skill; Detail mode-only change preserves each host's source
   const copyDir = join(b, 'grill-x')
   mkdirSync(copyDir)
   writeFileSync(join(copyDir, 'SKILL.md'), 'local-edit')
@@ -99,14 +98,18 @@ test('日常增装保留混合来源与副本修改，统一转换按各自来�
     managedBy: 'helio-skills', sourceRepo: devWt, skill: 'grill-x',
     sourceCommit: devSha, copiedAt: new Date().toISOString()
   }))
-  const addTicket = desired(env, catalog, scan(env), ['research', 'to-spec', 'grill-x', 'to-tickets'], 'link', ['demo-only'])
-  assert.equal(addTicket.conversions, 1)
-  execute(prepare(env, addTicket.additionsOnly, 'skip'), () => {})
+  const model2 = createManageModel(catalog, scanBaseline(env, sources), env, sources, mainSource)
+  model2.toggleSkill('to-tickets')
+  execute(prepare(env, buildManageItems(model2)), () => {})
   assert.equal(read(join(copyDir, 'SKILL.md')), 'local-edit')
 
-  // Convert research to copy using 'all' -> host a gets main's research, host b gets devWt's research, demo-only untouched
-  const convChoice = desired(env, catalog, scan(env), ['research', 'to-spec', 'grill-x', 'to-tickets'], 'copy', ['demo-only'])
-  execute(prepare(env, convChoice.all, 'skip'), () => {})
+  // Convert research to copy via Detail (mode only!) -> host a gets main's research, host b gets devWt's research, demo-only untouched
+  const model3 = createManageModel(catalog, scanBaseline(env, sources), env, sources, mainSource)
+  const researchDetail = manageDetail(model3, 'research')
+  researchDetail.key('down')
+  researchDetail.key('space') // copy
+  assert.equal(researchDetail.save().changed, true)
+  execute(prepare(env, buildManageItems(model3)), () => {})
   assert.equal(read(join(a, 'research', 'SKILL.md')), 'main:research')
   assert.equal(JSON.parse(read(join(a, 'research', '.helio-origin.json'))).sourceRepo, mainRepo)
   assert.equal(read(join(b, 'research', 'SKILL.md')), 'dev:research')
@@ -116,8 +119,9 @@ test('日常增装保留混合来源与副本修改，统一转换按各自来�
 
   // 4. Uncheck demo-only in host a only -> preview shows host, source, remove; execute removes only host a entry
   const envA = target({ target: project, host: ['.agents/skills'] })
-  const removeDemo = desired(envA, catalog, scan(envA), ['research', 'to-spec', 'grill-x', 'to-tickets'], 'link', [])
-  const removePlan = prepare(envA, removeDemo.additionsOnly, 'skip')
+  const modelA = createManageModel(catalog, scanBaseline(envA, sources), envA, sources, mainSource)
+  modelA.uncheckAll('demo-only')
+  const removePlan = prepare(envA, buildManageItems(modelA))
   const previewText = preview(removePlan)
   assert.ok(previewText.includes('.agents/skills') && previewText.includes('feat/demo') && previewText.includes('demo-only'), previewText)
   execute(removePlan, () => {})
@@ -125,8 +129,9 @@ test('日常增装保留混合来源与副本修改，统一转换按各自来�
   assert.ok(existsSync(join(devWt, 'skills/demo-only/SKILL.md')))
 
   // 5. Unchecking everything generates a non-empty removal plan
-  const removeAll = desired(envA, catalog, scan(envA), [], 'link', [])
-  assert.ok(prepare(envA, removeAll.additionsOnly, 'skip').changes.length > 0)
+  const modelAll = createManageModel(catalog, scanBaseline(envA, sources), envA, sources, mainSource)
+  for (const name of modelAll.allNames) modelAll.uncheckAll(name)
+  assert.ok(prepare(envA, buildManageItems(modelAll)).changes.length > 0)
 
   // 6. Shortcut commands only affect specified category and keep untouched items' sources
   run('--category', 'meta-skill', '--yes')
@@ -184,10 +189,10 @@ test('快捷增装同一分类保留同模式链接与副本来源，显式换�
   const load = file => import(pathToFileURL(join(mainRepo, 'cli', file + '.mjs')))
   const { worktrees } = await load('git')
   const { scan, target } = await load('state')
-  const { switchLinks, prepare, execute } = await load('sync')
+  const { switchSources, prepare, execute } = await load('sync')
   const mainSource = worktrees().find(w => w.branch === 'main')
   const envB = target({ target: project, host: ['.claude/skills'] })
-  const swPlan = prepare(envB, switchLinks(envB, scan(envB), ['to-spec'], mainSource).requests, 'skip')
+  const swPlan = prepare(envB, switchSources(envB, scan(envB), ['to-spec'], mainSource))
   assert.equal(swPlan.changes.length, 1)
   execute(swPlan, () => {})
   assert.equal(realpathSync(join(b, 'to-spec')), join(mainRepo, 'skills/to-spec'))
@@ -222,15 +227,20 @@ test('来源已删除同名 skill 的副本可原样保留、可确认卸载、�
 
   const load = file => import(pathToFileURL(join(mainRepo, 'cli', file + '.mjs')))
   const { loadCatalog } = await load('catalog')
-  const { scan, target } = await load('state')
-  const { desired, prepare, execute } = await load('sync')
+  const { scanBaseline, target } = await load('state')
+  const { prepare, execute } = await load('sync')
+  const { worktrees, requireMainWorktree } = await load('git')
+  const { createManageModel, manageDetail, buildManageItems } = await load('picker')
+  const sources = worktrees()
+  const openManage = () => createManageModel(catalog, scanBaseline(env, sources), env, sources, requireMainWorktree(sources))
 
   const catalog = loadCatalog()
   const env = target({ target: project })
 
   // 1. Keep demo-only (out-of-catalog) & to-spec (in-catalog, missing in devWt), add to-tickets -> succeeds
-  const addChoice = desired(env, catalog, scan(env), ['to-spec', 'to-tickets'], 'link', ['demo-only'])
-  const addPlan = prepare(env, addChoice.additionsOnly, 'exclude')
+  const addChoice = openManage()
+  addChoice.toggleSkill('to-tickets')
+  const addPlan = prepare(env, buildManageItems(addChoice))
   execute(addPlan, () => {})
   assert.equal(read(join(a, 'demo-only', 'SKILL.md')), 'kept-demo-copy')
   assert.equal(read(join(a, 'demo-only', '.helio-origin.json')), demoMarkerRaw)
@@ -238,16 +248,20 @@ test('来源已删除同名 skill 的副本可原样保留、可确认卸载、�
   assert.equal(read(join(b, 'to-spec', '.helio-origin.json')), specMarkerRaw)
   assert.equal(realpathSync(join(a, 'to-tickets')), join(mainRepo, 'skills/to-tickets'))
   assert.equal(realpathSync(join(b, 'to-tickets')), join(mainRepo, 'skills/to-tickets'))
-  assert.ok(read(join(project, '.git/info/exclude')).includes('.agents/skills/demo-only'))
+  assert.ok(!read(join(project, '.git/info/exclude')).includes('.agents/skills/demo-only'))
 
   // 2. Converting to-spec (whose source devWt deleted skills/to-spec) to link must fail before writing, never falling back to main
-  const convChoice = desired(env, catalog, scan(env), ['to-spec', 'to-tickets'], 'link', ['demo-only'])
-  assert.throws(() => prepare(env, convChoice.all, 'skip'), /来源 skill 已失效/)
+  const convChoice = openManage()
+  const detail = manageDetail(convChoice, 'to-spec')
+  detail.key('space')
+  detail.save()
+  assert.throws(() => prepare(env, buildManageItems(convChoice)), /来源 skill 已失效/)
   assert.equal(read(join(b, 'to-spec', 'SKILL.md')), 'kept-dev-to-spec')
 
   // 3. Explicitly unchecking demo-only generates removal plan with copy warning and removes it on execute
-  const removeDemo = desired(env, catalog, scan(env), ['to-spec', 'to-tickets'], 'link', [])
-  const removePlan = prepare(env, removeDemo.additionsOnly, 'skip')
+  const removeDemo = openManage()
+  removeDemo.uncheckAll('demo-only')
+  const removePlan = prepare(env, buildManageItems(removeDemo))
   assert.equal(removePlan.copies, 1)
   assert.equal(removePlan.changes.length, 1)
   assert.equal(removePlan.changes[0].mode, 'remove')

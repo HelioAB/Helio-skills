@@ -50,23 +50,34 @@ _Avoid_: custom skill, foreign dir
 **Category（分类）**:
 **Skill Catalog** 中按使用场景组织的一组 skill。同一 skill 可以属于多个分类。
 
-**Desired Selection（目标选择）**:
-用户希望所有选中 **Host Directory** 共同拥有的清单内 skill 集合。同一 skill 在各 **Category** 中共享一个勾选状态，在集合中只计一次。
+**Desired State（目标状态）**:
+用户希望某个 skill 在某个 **Host Directory** 中达到的安装状态，包括是否安装、安装方式和来源。跨目录共同编辑时，未修改的属性保留各目录原值。
+
+**Mixed State（混合状态）**:
+同一 skill 的某项属性在所选 **Host Directory** 之间存在差异。安装方式和来源可以分别处于混合状态。
+
+**Partial Installation（部分安装）**:
+同一 skill 只在部分所选 **Host Directory** 中有托管安装项。该 skill 在分类中仍算作一个已选项。
+
+**Management List（管理列表）**:
+源仓库 main 分支可安装的 skill 与当前 **Target Project** 所选 **Host Directory** 中已有托管 skill 的并集。同一 skill 在不同 **Category** 中共享一份编辑结果。
 
 **Category Selection State（分类勾选状态）**:
-**Category** 中的 skill 被纳入 **Desired Selection** 的程度，分为未选、部分选中和全选。“全部 skill”以整个 **Skill Catalog** 为统计范围。
+**Category** 中已选 skill 数量占该分类 skill 总数的比例，分为未选、部分选中和全选。只要某个 skill 在至少一个所选 **Host Directory** 中的 **Desired State** 为已安装，就计为已选。
 
 ### 同步与更新
 
 **New Installation（新增安装项）**:
-**Desired Selection** 中的某个 skill 在某个所选 **Host Directory** 中尚缺的安装项。同一 skill 在另一个目录中可以已有 **Managed Link** 或 **Managed Copy**。
-
-**Installation Mode Scope（安装方式应用范围）**:
-本次选择的链接或独立副本方式所适用的安装项范围，分为仅 **New Installation** 和 **Desired Selection** 中的全部安装项。
+**Host Directory** 中尚未安装、但 **Desired State** 为已安装的 skill。同一 skill 在另一个目录中可以已有 **Managed Link** 或 **Managed Copy**。
 
 **Copy Freshness（副本版本状态）**:
 **Managed Copy** 记录的来源提交与其 **Source Worktree** 当前提交中，同名 skill 目录的版本关系。状态分为最新、可更新和版本未知，不表示副本与源文件的实际内容一致。
 
-**Managed Ignore Block（托管忽略区块）**:
-目标 Git 仓库中由向导维护、具有明确起止边界的一组安装路径忽略规则。
-_Avoid_: auto-gitignore, exclude snippet
+**Source Switch（切换来源）**:
+已有安装项改用另一个 **Source Worktree**，保留原安装方式。对于 **Managed Copy**，切换来源会用新来源的内容覆盖原副本。
+
+**Copy Update（更新副本）**:
+用原 **Source Worktree** 中的当前内容刷新可更新的 **Managed Copy**，来源和安装方式保持不变。更新会覆盖副本的本地修改。
+
+**Host Mirror（宿主目录镜像）**:
+一次性将同一 **Target Project** 中 `.agents/skills` 的托管安装项集合、安装方式和来源单向对齐到 `.claude/skills`，保留目标中的 **Unmanaged Entry**。**Managed Link** 直接指向相同的 **Source Worktree**，**Managed Copy** 独立保留源副本的实际内容、本地修改和原始来源信息。

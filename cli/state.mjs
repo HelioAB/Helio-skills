@@ -1,13 +1,23 @@
-import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
+import { lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync } from 'node:fs'
 import { join, resolve, relative, dirname, sep, isAbsolute } from 'node:path'
 import { freshness, worktrees } from './git.mjs'
-import { source } from './catalog.mjs'
+import { source, validSkillName } from './catalog.mjs'
 
 export const defaults = ['.agents/skills', '.claude/skills']
 export const marker = '.helio-origin.json'
 export const origin = (name, root = source) => join(root, 'skills', name)
 export const stat = path => lstatSync(path, { throwIfNoEntry: false })
 export const managed = entry => ['link', 'copy'].includes(entry.kind)
+
+export function conflictReason(entry) {
+  switch (entry.kind) {
+    case 'unmanaged': return '非托管目录（缺少有效来源标记）'
+    case 'external-link': return '外部链接（未指向同仓有效工作树同名 skill）'
+    case 'broken-link': return '断链（链接目标无效）'
+    case 'file': return '同名普通文件'
+    default: return '非托管项'
+  }
+}
 
 export function inside(parent, path) {
   const rel = relative(parent, path)
@@ -23,10 +33,18 @@ export function physical(path) {
 }
 
 export function validateHosts({ root, hosts }) {
+  if (typeof root !== 'string' || !root.trim() || !Array.isArray(hosts))
+    throw Error('无效的目标项目配置')
   const base = physical(root)
+  const seen = new Set()
   for (const host of hosts) {
-    if (!inside(root, host) || !inside(base, physical(host)))
+    if (typeof host !== 'string' || !host.trim()) throw Error('宿主目录不能为空')
+    if (!isAbsolute(host)) throw Error('宿主目录必须为绝对路径 ' + host)
+    const real = physical(host)
+    if (!inside(root, host) || !inside(base, real))
       throw Error('宿主目录越出目标项目 ' + host)
+    if (seen.has(real)) throw Error('多个宿主指向同一目录 ' + host)
+    seen.add(real)
   }
 }
 
@@ -76,10 +94,10 @@ export function inspect(host, name, sources = worktrees()) {
   if (!info) return entry
   entry.identity = [info.dev, info.ino, info.ctimeMs]
   if (info.isSymbolicLink()) {
+    entry.linkTarget = readlinkSync(path)
     try {
       const dest = realpathSync(path)
-      const validName = !name.includes('/') && !name.includes('\\') && name !== '.' && name !== '..'
-      const matched = validName && stat(dest)?.isDirectory() ? sources.find(wt => {
+      const matched = validSkillName(name) && stat(dest)?.isDirectory() ? sources.find(wt => {
         const expected = origin(name, wt.path)
         return stat(expected)?.isDirectory() && relative(dest, realpathSync(expected)) === ''
       }) : undefined
@@ -88,7 +106,7 @@ export function inspect(host, name, sources = worktrees()) {
         entry.source = matched
       } else entry.kind = 'external-link'
     } catch (error) {
-      if (!['ENOENT','ELOOP','ENOTDIR'].includes(error.code)) throw error
+      if (!['ENOENT', 'ELOOP', 'ENOTDIR'].includes(error.code)) throw error
       entry.kind = 'broken-link'
     }
   } else if (info.isDirectory()) {
@@ -100,6 +118,26 @@ export function inspect(host, name, sources = worktrees()) {
     } else entry.kind = 'unmanaged'
   } else entry.kind = 'file'
   return entry
+}
+
+export function scanHostReliable(host, sources = worktrees()) {
+  const info = stat(host)
+  if (!info) throw Error('宿主目录不存在 ' + host)
+  if (!info.isDirectory()) throw Error('宿主路径不是目录 ' + host)
+  return readdirSync(host).map(name => inspect(host, name, sources))
+}
+
+export function scanBaseline(env, sources = worktrees()) {
+  validateHosts(env)
+  const byHost = new Map()
+  for (const host of env.hosts) {
+    const map = new Map()
+    if (stat(host)) {
+      for (const name of readdirSync(host)) map.set(name, inspect(host, name, sources))
+    }
+    byHost.set(host, map)
+  }
+  return byHost
 }
 
 export function scan(env) {
