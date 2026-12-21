@@ -31,3 +31,4 @@ session-logs/
 .scratch/
 
 node_modules/
+/.codex/config.toml

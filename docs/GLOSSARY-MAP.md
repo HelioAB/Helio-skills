@@ -8,11 +8,14 @@
 - [skill-craft](./domains/skill-craft/GLOSSARY.md): 基于 Agent Skills 开放规范完成个人 skill 开发、改进与只读审查的元技能。
 - [to-spec](./domains/to-spec/GLOSSARY.md): 将已收敛的讨论或自足文档综合为本地阶段性规格文档（Spec）的纯转换技能
 - [To Tickets](./domains/to-tickets/GLOSSARY.md): breaks local plans, specs, or conversations into dependency-ordered vertical-slice tickets
+- [implement](./domains/implement/GLOSSARY.md) 保留为草稿，当前[直接执行工单](./adr/0008-direct-ticket-execution.md)。
 - [research](./domains/research/GLOSSARY.md): 双模式个人调研技能，默认后台轻量查证、手动触发前台深度报告，零脚本与专用 API 依赖
 - [init-doc-lifecycle](./domains/init-doc-lifecycle/GLOSSARY.md): 围绕个人文档三件套约定工作的上下文，负责三层目录的创建、阶段产物的归档与可选的门禁加固
 - [skills-wizard](./domains/skills-wizard/GLOSSARY.md): 跨平台（macOS / Windows / Linux）交互式分发向导上下文，基于集中分类清单将本地 skill 链接或复制到目标项目与宿主目录
 
 ## Relationships
+
+- **to-tickets → 工单执行者** 由 `to-tickets` 交接独立工单及依赖关系，执行者自行选择策略并遵守工单明确要求的验证顺序。
 
 - **grill-x → skill-craft**: `grill-x` 负责上游需求澄清与决策收敛；`skill-craft` 承接已澄清的输入，负责 skill 工程化编写、改进与审查。
 - **skill-craft → session-log**: `skill-craft` 负责静态检查与规范审查，不含自动化评测框架；真实运行后的会话回放与行为复盘交由 `session-log` 处理。
