@@ -1,0 +1,75 @@
+2980fe8 ticket-01-implement
+▶ R3 Ticket 01: global zcm install, CLI contract, and ownership checks
+  ✔ installs only zcm from a local clone and serves help/version/read-only uninitialized status from PATH (727.290125ms)
+  ✔ rejects unknown commands/options without silently mutating state and returns parseable JSON errors (609.035834ms)
+  ✔ keeps manager failures parseable as JSON without progress on stdout (488.33675ms)
+  ✔ passes a verified npm link through ownership, exposes the global bin dir, and preserves adopt/status fields (1448.74425ms)
+  ✔ allows a same-physical alias of zcm in PATH and exposes the verified npm global bin dir (995.4465ms)
+  ✔ rejects conflicting zcm/zcode PATH entries and fake managed markers before writing, preserving originals (1656.574292ms)
+  ✔ redacts fake secrets from JSON and text errors (584.604916ms)
+✔ R3 Ticket 01: global zcm install, CLI contract, and ownership checks (6511.07375ms)
+ℹ tests 50
+ℹ suites 17
+ℹ pass 50
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20300.871542
+
+cf31f3a ticket-02-no-skill
+▶ R3 Ticket 01: global zcm install, CLI contract, and ownership checks
+  ✔ installs only zcm from a local clone and serves help/version/read-only uninitialized status from PATH (491.890583ms)
+  ✔ rejects unknown commands/options without silently mutating state and returns parseable JSON errors (557.394875ms)
+  ✔ keeps manager failures parseable as JSON without progress on stdout (537.282208ms)
+  ✔ passes a verified npm link through ownership, exposes the global bin dir, and preserves adopt/status fields (1863.604959ms)
+  ✔ allows a same-physical alias of zcm in PATH and exposes the verified npm global bin dir (1275.742667ms)
+  ✔ rejects conflicting zcm/zcode PATH entries and fake managed markers before writing, preserving originals (1800.781791ms)
+  ✔ redacts fake secrets from JSON and text errors (578.199125ms)
+✔ R3 Ticket 01: global zcm install, CLI contract, and ownership checks (7105.784291ms)
+▶ R3 Ticket 02: legacy v1 detection, delayed migration and state safety
+  ✔ keeps legacy default layout until idle, then migrates roles/history/key/entrypoint safely (1591.252125ms)
+  ✔ keeps legacy custom layout until idle, then migrates roles/history/key/entrypoint safely (1399.868625ms)
+  ✔ keeps legacy relative layout until idle, then migrates roles/history/key/entrypoint safely (1441.910917ms)
+  ✔ does not treat a legacy root containing only user builds as managed state (1143.008666ms)
+  ✔ refuses dual-active and corrupt records without choosing/writing, while distinguishing pure builds (25.458083ms)
+  ✔ recovers legacy transactions before migration at both commit points and preserves tampered evidence (1375.070958ms)
+  ✔ recovers migration interruptions, rejects concurrent launch/unknown occupancy and tampered entrypoints (1749.995041ms)
+✔ R3 Ticket 02: legacy v1 detection, delayed migration and state safety (8727.763084ms)
+ℹ tests 57
+ℹ suites 18
+ℹ pass 57
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21141.830083
+
+3ace5e4 ticket-02-implement
+▶ R3 Ticket 01: global zcm install, CLI contract, and ownership checks
+  ✔ installs only zcm from a local clone and serves help/version/read-only uninitialized status from PATH (574.678541ms)
+  ✔ rejects unknown commands/options without silently mutating state and returns parseable JSON errors (641.730916ms)
+  ✔ keeps manager failures parseable as JSON without progress on stdout (571.856541ms)
+  ✔ passes a verified npm link through ownership, exposes the global bin dir, and preserves adopt/status fields (1929.575916ms)
+  ✔ allows a same-physical alias of zcm in PATH and exposes the verified npm global bin dir (1308.134084ms)
+  ✔ rejects conflicting zcm/zcode PATH entries and fake managed markers before writing, preserving originals (1900.280667ms)
+  ✔ redacts fake secrets from JSON and text errors (550.309667ms)
+✔ R3 Ticket 01: global zcm install, CLI contract, and ownership checks (7477.380292ms)
+▶ R3 Ticket 02: legacy state detection and delayed migration
+  ✔ default, absolute-XDG and relative-XDG fallback: read-only status, concurrent legacy sessions, XDG-change occupancy, then safe migration (6047.631166ms)
+  ✔ supports a frozen baseline-core old wrapper/session and still blocks XDG splitting, while updated-core old wrappers work too (1037.433ms)
+  ✔ recovers prepared/published/committed migration interruptions, planted legacy transactions, and rejects evidence conflicts (2270.19825ms)
+  ✔ resolves absolute registered entrypoints without hardcoding an old manager command name (0.504333ms)
+  ✔ refuses dual active, entrypoint tampering, and corrupt legacy records; legacy pure builds are not managed (2064.919625ms)
+  ✔ preserves migrated entrypoint evidence and ownership across a subsequent rollback (1122.654834ms)
+  ✔ new sessions register in the current runtime, old registrations and unknown occupancy still block switches, and symlinked runtime directories are rejected (868.900833ms)
+✔ R3 Ticket 02: legacy state detection and delayed migration (13412.983292ms)
+✔ test/fixtures/legacy-v1/generator.baseline.mjs (92.571791ms)
+ℹ tests 58
+ℹ suites 18
+ℹ pass 58
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21774.653

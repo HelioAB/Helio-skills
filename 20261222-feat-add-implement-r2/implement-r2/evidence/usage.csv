@@ -1,0 +1,4 @@
+case,commit,session,start_local,first_completion_local,seconds,tool_calls,model_calls,input_tokens,cached_input_tokens,uncached_input_tokens,output_tokens,reasoning_output_tokens,peak_input_tokens
+ticket-01-implement,2980fe8,01a294c0-5e65-7360-8e40-59f289732dec,02:39:40,02:49:37,597,72,53,14970172,14796160,174012,138373,97960,392009
+ticket-02-no-skill,cf31f3a,01a294cc-aaaa-7b03-90b5-465453f7fa25,02:53:36,03:15:18,1302,130,118,42962761,42761856,200905,251555,161179,522436
+ticket-02-implement,3ace5e4,01a294cd-6fd4-7a83-a40a-bddaa4b5d985,02:53:50,03:21:35,1665,163,136,59458538,59239808,218730,367234,270804,655719

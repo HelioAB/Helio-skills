@@ -1,0 +1,3 @@
+{"variant":"normal","before":"4.2.0","initialized":true,"status":"4.2.0-aaaaaaaaaaaa-001","update":"paused_pinned","newActive":true,"oldActive":false,"after":"4.2.0"}
+{"variant":"conflict","before":"4.2.1","initialized":true,"status":"4.2.0-aaaaaaaaaaaa-001","update":"paused_pinned","newActive":true,"oldActive":false,"after":"4.2.0"}
+{"variant":"xdg","before":"-","status":"MANAGEMENT_ROOT_MISMATCH","update":"MANAGEMENT_ROOT_MISMATCH","newActive":false,"oldActive":true}
