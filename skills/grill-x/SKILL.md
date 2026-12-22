@@ -10,7 +10,7 @@ Run a self-contained, local interview. Do not call, load, or route to any other 
 
 ## Protocol
 
-Identify the decision the user needs now. For development, establish the most important hypothesis to test and the **Tracer Bullet**, the smallest end-to-end result someone can actually use to test it. For a pure decision, stop exploring once the evidence and trade-offs support a choice.
+Identify the decision the user needs now. For development, identify the most important hypothesis to test. When it affects the current decision, clarify what someone needs to try next and what they want to learn from it. For a pure decision, stop exploring once the evidence and trade-offs support a choice.
 
 Challenge the core assumption deeply. Check local files, code, docs and available experiments for concrete counterexamples that would change the outcome.
 
