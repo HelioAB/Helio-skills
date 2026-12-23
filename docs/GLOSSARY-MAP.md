@@ -15,7 +15,9 @@
 
 ## Relationships
 
-- **to-tickets → 工单执行者** 由 `to-tickets` 交接独立工单及依赖关系，执行者自行选择策略并遵守工单明确要求的验证顺序。
+- **to-spec → to-tickets** 由 `to-spec` 在 Spec 中保留交付承诺、反馈目标和推进条件，验收条件同时记录交付进度。按 Spec 拆票时，`to-tickets` 对照验收条件、已落地成果和用户决定界定本轮工作，核实工程依赖并安排实现顺序。
+
+- **to-tickets → 工单执行者** 由 `to-tickets` 交接当前 Round 的工单和记录依赖的工单索引。Orchestrator 依据索引调度 Worker，Worker 直接读取工单，自行选择策略并遵守工单要求的验证顺序。按 Spec 交付时，Orchestrator 在收尾时更新[交付进度](./adr/0009-spec-delivery-progress.md)并提示剩余承诺。
 
 - **grill-x → skill-craft**: `grill-x` 负责上游需求澄清与决策收敛；`skill-craft` 承接已澄清的输入，负责 skill 工程化编写、改进与审查。
 - **skill-craft → session-log**: `skill-craft` 负责静态检查与规范审查，不含自动化评测框架；真实运行后的会话回放与行为复盘交由 `session-log` 处理。

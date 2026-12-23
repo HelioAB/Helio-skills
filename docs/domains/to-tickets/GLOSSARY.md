@@ -5,19 +5,35 @@ A pure-local planning-to-execution boundary skill that breaks a plan, spec, or c
 ## Language
 
 **Phase**:
-A group of work with a shared, verifiable outcome expected to yield information that could change the next plan. Replanning draws on the relevant results actually available in the repository and any new decisions or feedback.
+A delivery stage defined by an independently valuable outcome and its completion criteria. It may span several **Rounds**.
 _Avoid_: Ticket batch, dependency level, mandatory approval gate
 
+**Round**:
+The scope of autonomous work leading to one human feedback point, bounded by what the user needs to judge, commitments due for that trial and constraints already in force. The user can reassess direction at that point.
+_Avoid_: Dependency level, ticket batch
+
 **Ticket**:
-A standalone local Markdown work unit representing one **Vertical Slice** or one step of an **Expand–Contract** refactor, sized for a single fresh agent context window and declaring its **Blocking Edges**.
+A standalone local Markdown work unit sized for a single fresh agent context window. It describes the outcome, required inputs and acceptance checks for work such as a **Vertical Slice** or an **Expand–Contract** step.
 _Avoid_: Issue, task, card, subtask
+
+**Ticket Index**:
+The authoritative list of **Tickets**, their locations and their direct **Blocking Edges** for one **Round**. Each **Round** has its own ticket directory and local ticket IDs, with a link from the index to the source Spec when one exists.
+_Avoid_: Execution log, progress tracker
+
+**Orchestrator**:
+The agent that dispatches **Tickets** to **Workers** using the **Ticket Index**, coordinates verification and reports remaining commitments. For Spec-based work it updates delivery progress from the available evidence.
+_Avoid_: Coordinator
+
+**Worker**:
+The agent responsible for implementing and verifying an assigned **Ticket**, choosing local implementation steps within its authority and reporting the outcome to the **Orchestrator**.
+_Avoid_: Planner, scheduler
 
 **Vertical Slice**:
 A narrow, complete, end-to-end verifiable increment spanning every layer or artifact a behavior actually touches, rather than a horizontal single-layer change.
 _Avoid_: Horizontal slice, layer task
 
 **Blocking Edge**:
-A static dependency declared in a **Ticket** stating that another **Ticket** must complete before this one can start.
+A direct dependency in the **Ticket Index** requiring one **Ticket**’s verified result to be available to another before work on the latter can start.
 _Avoid_: Parent link, soft ordering
 
 **Frontier**:
@@ -37,7 +53,7 @@ A migration sequence for a **Wide Refactor** that adds the new form beside the o
 _Avoid_: Flag-day cutover
 
 **Entry File**:
-A repository-root instruction file (`AGENTS.md` or `CLAUDE.md`) that may declare a project's **Ticket** directory path and optional project-specific frontmatter fields.
+A repository-root instruction file (`AGENTS.md` or `CLAUDE.md`) that may declare a project's **Ticket** directory path.
 _Avoid_: Config file, manifest
 
 **References**:
