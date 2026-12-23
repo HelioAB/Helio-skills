@@ -9,11 +9,14 @@
 - [to-spec](./domains/to-spec/GLOSSARY.md): 将已收敛的讨论或自足文档综合为本地阶段性规格文档（Spec）的纯转换技能
 - [To Tickets](./domains/to-tickets/GLOSSARY.md): breaks local plans, specs, or conversations into dependency-ordered vertical-slice tickets
 - [implement](./domains/implement/GLOSSARY.md) 保留为草稿，当前[直接执行工单](./adr/0008-direct-ticket-execution.md)。
+- [Review](./domains/review/GLOSSARY.md) 在真人试用前独立验收本轮交付成果。
 - [research](./domains/research/GLOSSARY.md): 双模式个人调研技能，默认后台轻量查证、手动触发前台深度报告，零脚本与专用 API 依赖
 - [init-doc-lifecycle](./domains/init-doc-lifecycle/GLOSSARY.md): 围绕个人文档三件套约定工作的上下文，负责三层目录的创建、阶段产物的归档与可选的门禁加固
 - [skills-wizard](./domains/skills-wizard/GLOSSARY.md): 跨平台（macOS / Windows / Linux）交互式分发向导上下文，基于集中分类清单将本地 skill 链接或复制到目标项目与宿主目录
 
 ## Relationships
+
+- **Orchestrator ↔ Review** Orchestrator 提供[独立上下文](./adr/0011-independent-review-context.md)。Review 依据 Spec 或其他明确承诺，返回逐项验收结论和证据，按需追溯到足以判断问题去向。Orchestrator 在授权内协调补修或重新规划，有 Spec 时统一更新[交付进度](./adr/0009-spec-delivery-progress.md)。
 
 - **to-spec → to-tickets** 由 `to-spec` 在 Spec 中保留交付承诺、反馈目标和推进条件，验收条件同时记录交付进度。按 Spec 拆票时，`to-tickets` 对照验收条件、已落地成果和用户决定界定本轮工作，核实工程依赖并安排实现顺序。
 
