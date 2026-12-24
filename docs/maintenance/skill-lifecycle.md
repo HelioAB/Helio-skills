@@ -13,7 +13,12 @@
 - 仅允许显式按名调用。在 `description` 中同时给出 `/<name>` 和 `$<name>` 两种示例，正文引用其他 Skill 时使用无前缀名称。
 - 低风险 Skill 默认靠描述约束。对高风险或易误触发的 Skill，按[多宿主触发策略](../adr/0002-multi-host-explicit-invocation-policy.md)评估双端拦截。启用时在 `SKILL.md` 设置 `disable-model-invocation: true`，并在 `agents/openai.yaml` 的 `policy` 下设置 `allow_implicit_invocation: false`。
 - 在仓库根目录运行 `node scripts/check-triggers.mjs`，检查 [脚本](../../scripts/check-triggers.mjs)覆盖的两个源码目录中的调用示例和拦截配置配对情况。
-- 开发中和已升格的 Skill 均在仓库根目录下对应的 `tests/<skill-name>/` 隔离验证。例如修改 session-log 提示词后，在 `tests/session-log/` 验证。
+
+自本次开发起，本仓库对开发中和已升格的 Skill 均采用以下验证边界。其他项目依各自的职责边界与授权执行。
+
+- 开发者可静态审阅 Skill 内容，自动化验证仅限快速形式检查，例如核对链接、路径、触发声明和配置配对。禁止为开发验证自行启动额外模型、自动运行 Skill 效果测试、盲测或批量评测。
+- 每个 Skill 的测试环境均隔离在仓库根目录下对应的 `tests/<skill-name>/`，例如 `tests/session-log/`。隔离目录本身不授予运行效果测试的权限。
+- 开发者须在 Skill 中完整表达约定行为，交付时说明已做的检查和未实测的效果。由用户亲自运行 Skill、判断实际效果并反馈。形式检查通过不能证明行为符合预期。
 
 ## 升格与登记
 

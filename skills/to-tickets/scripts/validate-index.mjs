@@ -13,23 +13,23 @@ function readLines(file) {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes).split(/\r?\n/);
   } catch {
-    fail(file, '无效 UTF-8');
+    fail(file, 'Invalid UTF-8');
   }
 }
 
-// 资料使用行内相对链接，允许向上引用和文件内锚点。
+// References use inline relative links and may include parent directories and fragment identifiers.
 function reference(dir, target, at) {
   let path;
   try {
     path = decodeURIComponent(target.split('#')[0]);
   } catch {
-    fail(at, `链接编码错误 ${target}`);
+    fail(at, `Invalid link encoding in ${target}`);
   }
   if (!path || /^[a-zA-Z][\w+.-]*:|^\/|\\|\0/.test(path)) {
-    fail(at, `需要相对资料路径 ${target}`);
+    fail(at, `Expected a relative reference path, got ${target}`);
   }
   if (!statSync(resolve(dir, path), { throwIfNoEntry: false })?.isFile()) {
-    fail(at, `资料文件不存在 ${target}`);
+    fail(at, `Referenced file does not exist at ${target}`);
   }
   return basename(path);
 }
@@ -43,29 +43,29 @@ function parseIndex(dir) {
   }
   function cells() {
     const row = lines[i]?.trim();
-    if (!row?.startsWith('|') || !row.endsWith('|')) fail(at(), '需要三列表格');
+    if (!row?.startsWith('|') || !row.endsWith('|')) fail(at(), 'Expected a three-column table');
     const parts = row.slice(1, -1).split('|').map(s => s.trim());
-    if (parts.length !== 3) fail(at(), '表格必须为三列');
+    if (parts.length !== 3) fail(at(), 'Table must have exactly three columns');
     return parts;
   }
 
-  if (lines[0] !== '# Tickets Index') fail(at(), '需要 # Tickets Index');
+  if (lines[0] !== '# Tickets Index') fail(at(), 'Expected # Tickets Index');
   i++;
   skipBlank();
   if (lines[i]?.startsWith('Spec')) {
     const spec = /^Spec: \[([^\]]+)\]\(/.exec(lines[i]);
-    if (!spec) fail(at(), 'Spec 链接格式错误');
+    if (!spec) fail(at(), 'Invalid Spec link format');
     const start = spec[0].length;
     const end = targetEnd(lines[i], start, at());
     if (end !== lines[i].length - 1 || reference(dir, lines[i].slice(start, end), at()) !== spec[1]) {
-      fail(at(), 'Spec 链接格式或文件名错误');
+      fail(at(), 'Invalid Spec link format or filename');
     }
     i++;
     skipBlank();
   }
-  if (cells().join('|') !== 'id|path|depends_on') fail(at(), '表头应为 id | path | depends_on');
+  if (cells().join('|') !== 'id|path|depends_on') fail(at(), 'Expected table header id | path | depends_on');
   i++;
-  if (!cells().every(s => /^-{3,}$/.test(s))) fail(at(), '表格分隔行错误');
+  if (!cells().every(s => /^-{3,}$/.test(s))) fail(at(), 'Invalid table separator row');
   i++;
 
   const rows = new Map();
@@ -73,32 +73,32 @@ function parseIndex(dir) {
   let previous = '';
   for (; i < lines.length && lines[i].trim(); i++) {
     const [id, link, deps] = cells();
-    if (!idPattern.test(id)) fail(at(), `非法 ID ${id}`);
-    if (rows.has(id)) fail(at(), `重复 ID ${id}`);
-    if (id < previous) fail(at(), `${id} 未按 ID 升序排列`);
+    if (!idPattern.test(id)) fail(at(), `Invalid ID ${id}`);
+    if (rows.has(id)) fail(at(), `Duplicate ID ${id}`);
+    if (id < previous) fail(at(), `${id} is out of ascending ID order`);
     previous = id;
     const match = /^\[([^\]]+)\]\(([^()]+)\)$/.exec(link);
-    if (!match) fail(at(), `票链接格式错误 ${link}`);
+    if (!match) fail(at(), `Invalid Ticket link ${link}`);
     const [, name, target] = match;
-    if (paths.has(target)) fail(at(), `重复路径 ${target}`);
+    if (paths.has(target)) fail(at(), `Duplicate path ${target}`);
     paths.add(target);
     const fileId = ticketPattern.exec(name)?.[1];
-    if (!fileId) fail(at(), `文件名或 slug 错误 ${name}`);
-    if (target !== './' + name) fail(at(), `票路径必须为 ./${name}，实际为 ${target}`);
-    if (fileId !== id) fail(at(), `文件名 ${name} 与 ID ${id} 不符`);
+    if (!fileId) fail(at(), `Invalid filename or slug ${name}`);
+    if (target !== './' + name) fail(at(), `Expected Ticket path ./${name}, got ${target}`);
+    if (fileId !== id) fail(at(), `Filename ${name} does not match ID ${id}`);
     const parents = deps === '-' ? [] : deps.split(',').map(s => s.trim());
     const seen = new Set();
     for (const parent of parents) {
-      if (!idPattern.test(parent)) fail(at(), `非法前置 ID ${parent}`);
-      if (seen.has(parent)) fail(at(), `重复前置 ${parent}`);
-      if (parent === id) fail(at(), `${id} 自依赖`);
+      if (!idPattern.test(parent)) fail(at(), `Invalid prerequisite ID ${parent}`);
+      if (seen.has(parent)) fail(at(), `Duplicate prerequisite ${parent}`);
+      if (parent === id) fail(at(), `${id} depends on itself`);
       seen.add(parent);
     }
     rows.set(id, { name, parents });
   }
   skipBlank();
-  if (i < lines.length) fail(at(), '表格后存在额外内容');
-  if (!rows.size) fail('INDEX.md', '缺少工单行');
+  if (i < lines.length) fail(at(), 'Unexpected content after the table');
+  if (!rows.size) fail('INDEX.md', 'Expected at least one Ticket row');
   return rows;
 }
 
@@ -107,10 +107,10 @@ function checkGraph(rows) {
   const stack = [];
   function visit(id) {
     if (done.has(id)) return;
-    if (stack.includes(id)) fail('INDEX.md', `依赖环 ${[...stack.slice(stack.indexOf(id)), id].join(' -> ')}`);
+    if (stack.includes(id)) fail('INDEX.md', `Dependency cycle involving ${[...stack.slice(stack.indexOf(id)), id].join(' -> ')}`);
     stack.push(id);
     for (const parent of rows.get(id).parents) {
-      if (!rows.has(parent)) fail(id, `缺少前置 ${parent}`);
+      if (!rows.has(parent)) fail(id, `Missing prerequisite ${parent}`);
       visit(parent);
     }
     stack.pop();
@@ -119,7 +119,7 @@ function checkGraph(rows) {
   for (const id of rows.keys()) visit(id);
 }
 
-// 工单使用单行行内代码。保留占位字符，让代码标签仍是非空的链接文本。
+// Tickets use single-line code spans. Keep a placeholder so code-only link labels remain nonempty.
 function visibleProse(line, state) {
   let text = '';
   const tokens = /<!--|(?<!`)(`+)(?!`).*?\1(?!`)/g;
@@ -143,14 +143,14 @@ function visibleProse(line, state) {
   return text;
 }
 
-// 从左括号之后开始，找到与之配对的右括号，允许资料路径包含括号。
+// Start after the opening parenthesis and find its match, allowing parentheses in reference paths.
 function targetEnd(text, start, at) {
   let depth = 1;
   for (let i = start; i < text.length; i++) {
     if (text[i] === '(') depth++;
     if (text[i] === ')' && --depth === 0) return i;
   }
-  fail(at, '链接格式错误，缺少右括号');
+  fail(at, 'Malformed link with no closing parenthesis');
 }
 
 function* linkTargets(text, at, strict) {
@@ -158,7 +158,7 @@ function* linkTargets(text, at, strict) {
   let match;
   while ((match = opening.exec(text))) {
     if (match[0] === '](') {
-      if (strict) fail(at, 'References 链接格式错误');
+      if (strict) fail(at, 'Invalid link in References');
       continue;
     }
     const start = opening.lastIndex;
@@ -170,11 +170,11 @@ function* linkTargets(text, at, strict) {
 
 function checkTicket(dir, name, id) {
   const lines = readLines(join(dir, name));
-  if (lines[0] !== '---' || lines[2] !== '---') fail(name, '票头必须仅含 id 字段');
-  if (lines[1] !== 'id: ' + id) fail(name + ':2', `票头应为 id: ${id}`);
+  if (lines[0] !== '---' || lines[2] !== '---') fail(name, 'Ticket frontmatter must contain only the id field');
+  if (lines[1] !== 'id: ' + id) fail(name + ':2', `Expected Ticket frontmatter to read id: ${id}`);
   const start = lines.findIndex((s, i) => i >= 3 && s.trim());
   const title = /^# (T-\d{2}):\s+\S/.exec(lines[start]);
-  if (title?.[1] !== id) fail(name, `H1 应为 # ${id}: 非空标题`);
+  if (title?.[1] !== id) fail(name, `Expected # ${id}: followed by a nonempty title`);
 
   let section;
   let fence;
@@ -196,14 +196,14 @@ function checkTicket(dir, name, id) {
       continue;
     }
     const line = visibleProse(raw, state).trim();
-    if (/^#\s/.test(line)) fail(at, '重复 H1');
+    if (/^#\s/.test(line)) fail(at, 'Duplicate H1');
     if (/^##\s/.test(line)) {
       if (line === '## What to build' && !section) section = 'build';
       else if (line === '## References' && section === 'build') section = 'refs';
       else if (line === '## Acceptance criteria' && ['build', 'refs'].includes(section)) {
-        if (section === 'refs' && !linked) fail(at, 'References 缺少相对链接');
+        if (section === 'refs' && !linked) fail(at, 'References must contain a relative link');
         section = 'criteria';
-      } else fail(at, `章节缺失、重复或顺序错误 ${line}`);
+      } else fail(at, `Missing, duplicate or out-of-order section at ${line}`);
       continue;
     }
     if (section === 'build' && line) built = true;
@@ -213,9 +213,9 @@ function checkTicket(dir, name, id) {
       if (section === 'refs') linked = true;
     }
   }
-  if (fence) fail(name, '代码块未闭合');
-  if (!built) fail(name, '缺少 What to build 正文');
-  if (!checked) fail(name, '缺少 Acceptance criteria 或复选项');
+  if (fence) fail(name, 'Unclosed code block');
+  if (!built) fail(name, 'Missing content under What to build');
+  if (!checked) fail(name, 'Missing Acceptance criteria section or checkbox');
 }
 
 function validate(dir) {
@@ -223,15 +223,15 @@ function validate(dir) {
   const realPaths = new Set();
   const identities = new Set();
   function inspect(name) {
-    if (!files.delete(name)) fail(name, '文件不存在或大小写不符');
+    if (!files.delete(name)) fail(name, 'File missing or filename case mismatch');
     const file = join(dir, name);
     const info = lstatSync(file, { bigint: true });
-    if (info.isSymbolicLink()) fail(name, '不允许软链接');
-    if (!info.isFile()) fail(name, '需要普通文件');
+    if (info.isSymbolicLink()) fail(name, 'Symbolic links are not allowed');
+    if (!info.isFile()) fail(name, 'Expected a regular file');
     const real = realpathSync.native(file);
     const key = `${info.dev}:${info.ino}`;
     if (realPaths.has(real) || identities.has(key) || info.nlink > 1n) {
-      fail(name, '重复指向或硬链接');
+      fail(name, 'Duplicate file target or hard link');
     }
     realPaths.add(real);
     identities.add(key);
@@ -241,14 +241,14 @@ function validate(dir) {
   checkGraph(rows);
   for (const { name } of rows.values()) inspect(name);
   for (const name of files) {
-    if (/^T-\d+.*\.md$/i.test(name)) fail(name, '工单未列入 INDEX.md');
+    if (/^T-\d+.*\.md$/i.test(name)) fail(name, 'Ticket is missing from INDEX.md');
   }
   for (const [id, { name }] of rows) checkTicket(dir, name, id);
 }
 
 try {
   if (process.argv.length !== 3 || !process.argv[2]) {
-    fail('参数错误', 'node validate-index.mjs <tickets目录>');
+    fail('Invalid arguments', 'node validate-index.mjs <tickets-directory>');
   }
   validate(process.argv[2]);
 } catch (error) {

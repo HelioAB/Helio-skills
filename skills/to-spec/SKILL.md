@@ -49,28 +49,38 @@ Run after Step 2 Pre-flight Checks in both in-session and cross-session modes:
 2. **Scope before authority**: identify what this deliverable must settle now. Never postpone a commitment to avoid a gap. Preserve formed designs at their actual maturity, including concrete delegated results without implying item-by-item approval. Keep illustrative examples distinct from decisions.
    - For implementation planning, when goals, hard constraints and design authority suffice, hand the planner (normally to-tickets before ticket breakdown) the delegated scope, binding constraints, unresolved choices and authority limits together. Never exercise that delegation here or invoke the planner.
    - Design authority over an authorization mechanism grants no operational permission. If the object of authorization is ambiguous, leave it unresolved. A planner may design explicit selection or refusal on ambiguity, never select on the operator's behalf.
-3. **Decision Gap Check (hard-stop gate)**:
+   - For each independently judgeable behavior, identify what must or must never happen, under which conditions, when it is due and when its constraints first bind. Separate examples that explain the rule from cases explicitly promised in their own right.
+3. **Authority through trial**: anticipate the actions needed through hands-on use under the target project's rules. Reuse authorization for a complete action whose purpose, target, scope and consequences the user can understand. Within that grant, reasonably expected applicable local tests, normal TDD cycles and necessary local recovery can proceed autonomously. This assessment guides handoff only. Keep synthesis local and write only the Spec.
+   - Experiments, verification and designing permission mechanisms confer no extra authority. Recheck coverage when purpose, scale or impact materially expands. Obtain prior permission for resource use or external effects outside the grant. Hand user-reserved actions directly back to the user without asking to take over.
+   - Group genuinely missing decisions at the relevant gate. Briefly explain why work stops, bold **what the user must decide** and describe the impact. Bold an impact only if it could change the choice.
+4. **Decision Gap Check (hard-stop gate)**:
    - Stop for required current product semantics, permissions or contracts that existing decisions and valid delegation cannot resolve. If the requested artifact itself must contain a finalized contract, unexercised design authority cannot supply it. Identify each missing decision, what was checked, its impact and what would unblock delivery.
    - **Not Decision Gaps**:
      - Open questions when the task is scoped to **handing off open questions** (preserve them as undecided);
      - Tentative names or choices when leaving them tentative still permits unambiguous delivery (preserve their tentative tone; if delivery requires a firm value, treat as a Decision Gap);
-     - Future unknowns that do not affect current commitments, ordinary implementation details, missing background rationale (never fabricate and never block solely for missing background), Verification Boundary, or an unspecified destination path (handled in Step 4).
+     - Future unknowns that do not affect current commitments, ordinary implementation details, missing background rationale (never fabricate and never block solely for missing background), verification methods derivable in Step 4, or an unspecified destination path (handled in Step 4).
+     - Execution-only limits. Carry them into the handoff with the affected actions, missing permissions or evidence, resumption conditions and safe independent work that can continue. Never defer a decision needed to plan now.
    - **On any Decision Gap**: stop immediately, list every gap and why it blocks the spec, and end your turn. Do not interview, offer questionnaires, or fill in answers; ask the user to resolve the gaps first (e.g. via `grill-x` or updating source documents) and re-invoke `to-spec`.
 
 ### 4. Resolve verification and destination
 
-Use the fewest existing high-level behavior entry points that cover the change. For non-code derive walkthroughs and applicable static checks. A proven label change needs only old absent and new present. Distinguish derived checks from user decisions.
+Define the Verification Boundary for each judgment. State what must be shown, what evidence would suffice given the behavior, trial question and key risks, and who may obtain it under Step 3.
+
+- Preserve explicitly required procedures even when costly, indispensable reproduction steps and safety protections. Keep derived suggestions optional. Prefer the fewest suitable existing high-level entry points and reuse evidence across commitments. For non-code consider walkthroughs and static checks. For a proven label-only change, checking old absent and new present may suffice.
+- Keep illustrative cases in explanatory prose. Separate engineering evidence from what the user must observe and judge firsthand. Static review supports textual conclusions, simulations cover simulated conditions and real runs cover the paths exercised. When actual behavior is decisive, require evidence from authorized real use or hand the observation back to the user.
+- Where permission or evidence falls short, name the unsupported conclusion and what is missing. Leave the affected check open without weakening the requirement. Apply Step 3 if the gap blocks planning.
 
 Use explicit output first, then the repository entry instructions (e.g. `.specs/<topic>/spec.md` in Helio-skills), otherwise `.changes/<topic>/spec.md`. Instantiate placeholders. Never fall back to .scratch. Require a local target outside persistent docs. Compare canonical paths and device/inode against every input and protected document. Refuse aliases even with permission. Inspect existing content and wait for overwrite permission specific to this path and content unless already given. Pre-flight overrides, draft review and file permissions are independent.
 
 ### 5. Draft, Review & Write Local `spec.md`
 
-Prepare the complete draft in memory. State the full goal once. Put each independently verifiable acceptance condition directly beside its outcome as a Markdown checkbox. Include later commitments. Leave items unchecked unless specific evidence supports completion. Separate engineering checks from human acceptance when both apply. For a simple rename, two checks (old absent, new present) can suffice. Omit redundant sections, artificial levels and separate plans.
+Prepare the complete draft in memory. State the full goal once. Track each independent behavioral commitment, current or later, with a Markdown checkbox beside its outcome where due. Separate engineering verification from human acceptance where both apply. Leave checks open unless supported by the corresponding evidence. Omit redundant sections, artificial levels and separate plans.
 
-- For staged delivery, give each Phase an independently useful outcome and completion criteria. A Phase may contain multiple Rounds. Each Round centers on one judgment after hands-on use. State what the user should try and the question their feedback should answer. Keep preferences distinct from binding criteria. Engineering dependencies affect construction order only.
-- Explain necessary order and why it matters. Preserve fixed milestones, distinguish unavoidable sequencing from suggestions and choose feedback order only within explicit delegation. Trace later outcomes back to when constraints first bind. For example, if later sync must reuse an offline record's identity, verify identity across reopening in the offline Round. Apply Step 3 to consequential gaps. Leave engineering design, slicing and scheduling to planning.
-- Record what remains and when it can resume. Advancing requires the user's explicit acceptance after trying the Round **and** a decision to continue as planned. Automated success, Phase completion or approval alone cannot advance it.
-- At closeout the Orchestrator, within authorization, updates engineering boxes from verification evidence and human boxes from actual user feedback. It reports remaining promises even when this Round passes. Spec synthesis does not track progress proactively. Checking a box cannot change or cancel a commitment. Bring such changes back through synthesis.
+- Preserve fixed milestones and necessary order with their reasons. Only established decisions or explicit delegation may determine feedback order. Within that scope explain what to deliver first, why it is worth trying early and what the user should try and judge. Keep suggestions and preferences distinct from requirements. Never select an ungranted direction. Apply Step 3 to consequential gaps.
+- For staged delivery, preserve each Phase's useful outcome and completion criteria. A Phase may span multiple Rounds, each centered on one hands-on judgment. Engineering dependencies govern construction order only. Leave engineering design, slicing and scheduling to planning.
+- Check constraints when they first bind without moving later delivery forward. If later sync must reuse an offline record's identity, require identity to survive reopening in the offline Round. Keep sync itself due later. State remaining outcomes and when work can resume.
+- At closeout the Orchestrator verifies actual results and, with Spec write authority, updates engineering checks from engineering evidence and human checks from actual user feedback. Without write authority it reports proposed updates. Report remaining commitments and resumption conditions either way. Synthesis does not monitor progress. Checking a box never changes the agreement. Changes or cancellations require renewed synthesis.
+- Advance only after verifying the delivered outcome, obtaining explicit user acceptance after personal trial and receiving a separate decision to continue as planned. Automated success, Phase completion or acceptance alone is insufficient.
 
 - **Language**: write `spec.md` in the language of the current conversation; if synthesizing cross-session without a clear conversation language, match the source documents or target repository's existing documentation language.
 - **Grounding**: use the repository's domain glossary vocabulary consistently throughout, and respect all applicable ADRs.
@@ -81,6 +91,7 @@ Prepare the complete draft in memory. State the full goal once. Put each indepen
   1. *Prototype snippets*: if a prototype produced a decision-dense snippet (state machine, reducer, schema, type shape) that encodes a decision more precisely than prose, inline only the trimmed decision-bearing parts and briefly note that it came from a prototype.
   2. *Contract Anchor Paths*: concrete file paths that are themselves part of the change contract (such as a targeted spec/policy doc, config file, or specific skill file being created or modified).
 - **Information Retention Standard (single source of truth for drafting, acceptance, and pre-write review)**: judge quality by handoff outcomes (no length or citation-count targets). Decide what to retain by asking: *"If omitted, could a fresh receiver deliver the wrong behavior, relax acceptance, expand authorization, or misapply the decision to an adjacent problem?"* Keep key conclusions directly in `spec.md` (original transcripts are for traceability only); when citing accessible repo materials, note their purpose and scope. Never require companion files, per-question ledgers, per-sentence tags, fixed boilerplate, or minimum length:
+  - *Cases and obligations*: retain decisive examples and counterexamples alongside the rule they clarify. Only an explicit commitment to deliver a case itself gives it a separate checkbox. Preserving a failure scenario or suggesting a check never by itself mandates a test run.
   - *Optimization*: connect baseline, trigger, observable consequence and locatable evidence to the target delta and preserved behavior. Separate verified causes from hypotheses and retain reasons for rejecting alternatives. Put volatile evidence locators in Further Notes.
   - *Exploration*: connect the original unknown and hypothesis to what research or prototypes actually demonstrated, their limits, user corrections, decisive counterexamples and the effective decision. Separate observable acceptance from subjective feedback still sought. Invent no experience questions for simple fixes.
   - *Time and scope*: retain existing stage goals, constraints, completion and reassessment conditions, including reasons and exceptions for cross-stage rules. Keep settled future goals and known limits even when engineering is open. Distinguish deferred, low-priority, undecided (with affected scope) and excluded work. Preserve agreed architecture, protocols, interactions and migration strategy. Leave roadmaps and construction steps to planning unless recording existing strategic decisions.
@@ -103,38 +114,27 @@ The problem from the user's or operator's perspective.
 
 The solution from the user's or operator's perspective.
 
-## User Stories
-<!-- Adaptive:
-- User-facing features: use stories where useful in the form
-  `1. As an <actor>, I want <feature>, so that <benefit>`
-  covering happy paths and key edge cases. Judge coverage by behavior alone.
-- Internal refactors, tooling/scripts, or documentation/skill changes:
-  replace with a numbered list of verifiable behaviors (`## Expected Behaviors`)
-  instead of forced boilerplate, or omit if it adds no distinct value beyond
-  Problem Statement, Solution, and Implementation Decisions. -->
+## Expected Behaviors
+<!-- Use user stories if helpful. Group by Phase or Round only where applicable.
+Repeat the following beside each current or later outcome, omitting unused parts.
+Keep conditions, exceptions, rationale and illustrative cases with the rule.
+Show fixed milestones, first binding constraints, later delivery and resumption gates.
+For settled or delegated feedback order explain why this outcome is worth trying first. -->
 
-## Acceptance criteria
-<!-- For staged work place checks under the relevant Phase or Round.
-Include order and rationale, constraints and their onset, the current trial
-question, later outcomes and resumption conditions. Omit unused headings. -->
-
-### Engineering verification
-- [ ] <Observable result under specified conditions>
-
-### Human acceptance
-- [ ] <Judgment requiring the user's own trial and feedback>
+### <Outcome and when due>
+- [ ] Engineering verification — <observable required or forbidden behavior under its conditions>
+- [ ] Human acceptance — <what the user must try and judge firsthand>
 
 ## Implementation Decisions
 
-Module, interface, architecture, schema, API contract, and key interaction decisions (following the path & code snippet rules above).
+Record settled decisions and formed designs at their actual maturity. Hand off delegated design scope, constraints, unresolved choices and authority limits together.
 
 ## Testing Decisions
 <!-- Use `## Testing Decisions` for executable code changes, or
 `## Verification Decisions` for non-code changes (Markdown skills, docs, config). -->
 
-- Verification entry points/seams or evaluation scenarios and static checks (note provenance only when omission would affect downstream judgment — e.g. distinguishing user-confirmed boundaries from derived ones; keep genuine user confirmations, and do not tag every item).
-- Explain how to verify the checks above without repeating them.
-- Prior art in the repository (similar tests, verification fixtures, or precedent docs/skills), if any.
+- For each judgment above, identify sufficient evidence and authority to obtain it. Distinguish mandatory procedures, essential reproduction and safeguards from optional derived checks and relevant precedents. Separate firsthand observations from engineering results.
+- Identify unsupported conclusions, execution limits, safe independent work and what would unblock the rest. Group missing decisions with the stop reason, **decision needed** and impact. Bold only choice-changing impacts alongside the decision. Return reserved actions to the user.
 
 ## Out of Scope
 
@@ -154,8 +154,8 @@ Omit the HTML instructional comments from the generated `spec.md`.
 
 Before writing, perform two quick passes directly in the current session (without spawning another agent, rereading full session transcripts, or asking for another confirmation), using the **Information Retention Standard** above:
 
-1. **Source → Spec**: map each current and later promise to its checks, including early constraints, feedback questions and resumption gates. Check for omitted or weakened settled information and restore it directly in the draft; ensure prose, examples, and `Testing Decisions` / `Verification Decisions` stay consistent so acceptance never silently relaxes a settled requirement.
-2. **Spec → Basis**: trace every commitment, contract, default, permission, and constraint back to a settled decision, already-formed delegated design, or applicable repository constraint. Verify the basis for each checkbox, its checked state, ordering rationale and continuation condition. Check each open design mandate against its actual grant; strip ungrounded contracts, obsolete recommendations, and overbroad authorization claims.
+1. **Source → Spec**: locate every current and later behavioral commitment beside its check. Compare conditions, exceptions, key reasons, milestones, first binding constraints, delivery dates or stages, trial questions and resumption gates. Restore omissions and weakened requirements, including mandated verification and safeguards. Check that examples still explain the intended boundaries and that prose, checks and verification agree.
+2. **Spec → Basis**: trace every promise, contract, default, constraint, evidence requirement, sequence and continuation gate to effective decisions, formed designs, applicable project rules or the precise scope of delegation. Verify each checked state against the right evidence and each action against its grant. Correct premature delivery, examples or suggestions promoted to obligations, unsupported design choices and excess permissions. Keep derived evidence suggestions visibly optional.
 
 Leave ordinary implementation details to development, and never fabricate or block solely for missing background rationale. If this check uncovers a genuinely blocking Decision Gap, follow Step 3 and stop without creating or overwriting `spec.md`, even if overwrite was approved.
 
