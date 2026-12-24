@@ -12,6 +12,7 @@
     "session-log": { "categories": ["engineering", "general"] },
     "research": { "categories": ["engineering", "learning", "general"] },
     "flashcard-extract": { "categories": ["learning"] },
+    "digest": { "categories": ["learning"] },
     "skill-craft": { "categories": ["meta-skill"] }
   }
 }
