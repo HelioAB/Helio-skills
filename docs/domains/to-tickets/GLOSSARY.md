@@ -16,6 +16,10 @@ _Avoid_: Dependency level, ticket batch
 A standalone local Markdown work unit sized for a single fresh agent context window. It describes the outcome, required inputs and acceptance checks for work such as a **Vertical Slice** or an **Expand–Contract** step.
 _Avoid_: Issue, task, card, subtask
 
+**Editable Scope**:
+The part of a project a **Worker** may change to fulfill a **Ticket**, bounded by its engineering responsibility and applicable permissions. Material needed to understand the work may lie outside this scope.
+_Avoid_: Read access, exhaustive file list
+
 **Ticket Index**:
 The authoritative list of **Tickets**, their locations and their direct **Blocking Edges** for one **Round**. Each **Round** has its own ticket directory and local ticket IDs, with a link from the index to the source Spec when one exists.
 _Avoid_: Execution log, progress tracker
@@ -27,6 +31,10 @@ _Avoid_: Coordinator
 **Worker**:
 The agent responsible for implementing and verifying an assigned **Ticket**, choosing local implementation steps within its authority and reporting the outcome to the **Orchestrator**.
 _Avoid_: Planner, scheduler
+
+**Tracer Bullet**:
+A working end-to-end path that tests a key uncertainty early and forms a basis for further development. A **Vertical Slice** can serve this purpose, and the path and its evidence can guide expansion across **Rounds** and **Phases**.
+_Avoid_: Mandatory first **Ticket**, automatic human approval gate, throwaway prototype
 
 **Vertical Slice**:
 A narrow, complete, end-to-end verifiable increment spanning every layer or artifact a behavior actually touches, rather than a horizontal single-layer change.
