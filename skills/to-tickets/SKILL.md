@@ -62,13 +62,20 @@ For ambiguous targets require explicit selection or reject the action. Carry the
 
 **Vertical Slices by default.** Follow one usable, observable result end to end through the artifacts it actually touches, from CLI argument to output or from documentation or skill instructions to a reader or session walkthrough. For each slice, identify what an ordinary agent would have to explore, debug and verify independently in one run. Weigh that burden against the handoffs a split would add. Prefer separating difficult mechanisms with their own observable, testable outcomes even at some handoff cost. Keep work together when splitting would repeatedly rebuild or revise the same core behavior. Apparent size alone proves little. Executor constraints can inform the split but never replace shared decisions. Separate behavior-preserving **Prefactoring** only to remove a real obstacle, substantially reduce current complexity or prevent a clear error. Place it before affected work.
 
-**Test each draft as a fresh handoff.** Hide sibling Tickets. Give a fresh context only this Ticket and the repository with prerequisites landed. Describe the required results and how to verify them, including results from earlier Rounds. Never list scheduling dependencies in the body or link graphs across directories.
+**Test each draft as a fresh handoff.** Give a Worker only this Ticket, project rules, permitted repository materials and landed prerequisites (including earlier Round results). Hide sibling Tickets, session history and the full Spec. Require no execution skill. Keep scheduling dependencies in INDEX.md alone and never link graphs across directories.
 
-- In What to build, identify the target, change, deliverables, constraints and exclusions. Distinguish what Workers may consult, what they must understand and what they may edit. Bound edits by the feature, module or directory they own. Name specific files, shared contracts and protected assets where necessary. References grant no write access. Combine related details without extra headings or exhaustive file lists.
-- State binding behavior. Include relevant defaults, transitions, permissions, compatibility, failure protections and decisive examples or counterexamples. Repeat necessary shared decisions in every affected Ticket (e.g. writer and reader both specify location, format and invalid data handling). References support targeted checks. Never require reconstructing decisions from the spec, sibling Tickets or session memory.
-- Preserve verified entry points, reusable mechanisms, test precedents and necessary order. Distinguish binding contracts from replaceable suggestions. Let Workers choose local implementation and relevant tests within project boundaries and prescribed verification order. A trimmed, attributed prototype fragment may clarify a precise decision.
-- In Acceptance criteria, specify necessary evidence with reproducible starting conditions, actions and observable results. Enforce permissions and safeguards where behavior first takes effect. For a shared scenario, name the available input or substitute and the local result it proves. Assign any required real integration check to the Ticket with all prerequisites and keep it out of earlier pass criteria. Scenario IDs alone are insufficient.
-- Include relevant recovery instructions. Follow stale paths by symbol or behavior. If a prerequisite is absent, contracts conflict or more authority is needed, stop affected work and report investigation, gap, impact and resumption conditions. Never take over another Ticket or claim success.
+Open `What to build` with the problem, target, required behavior and deliverables. For newly drafted Ticket text only, the following are the only allowed subheadings under it. Use English H3s in any order or none for a short Ticket. Include all applicable information either way. Leave deliverable structure unrestricted. Never survey the repository just to fill sections.
+
+- `Known facts and starting points` — Separate binding decisions from observations that may change and suggestions with equivalent alternatives. For each verified entry point, explain what it answers and when to recheck or look further. Include useful mechanisms and test precedents. Follow stale leads by symbol or behavior and verify equivalence. A trimmed, attributed prototype fragment may clarify a precise decision.
+- `Constraints and permissions` — Specify allowed and prohibited operations, especially high-risk actions, sensitive resources and available authorized alternatives. References grant no write, execution or sensitive access rights. Lasting restrictions and enforcement belong to the target project and environment.
+- `Editable Scope` — Every Ticket must use this H3 or the inline label `**Editable Scope**`. Distinguish what Workers may consult, must understand and may edit. Explicitly forbid changes for read-only work. Permission to write a report leaves its review targets protected. Bound ownership by feature, module or directory. Name files, shared contracts and protected assets where needed without exhaustive inventories.
+- `When to stop and resume` — Reserve this heading for conditions worth finding separately. Keep local branches beside the behavior, stating the decisive observation, permitted action, affected work and condition for resuming. Put normal success in acceptance.
+
+Carry Step 1’s shared contract, sole owner, reuse obligations, critical safeguards, key reasons and identified high-value counterexamples into every affected Ticket. Preserve relevant defaults, transitions, compatibility and failure behavior. For example, if authorization requires interaction, piped “yes” cannot demonstrate an interactive choice. Rejection must leave both the original entry and registration unchanged. Leave local implementation, debugging and unspecified verification methods to Workers.
+
+If prerequisites are missing, contracts conflict or authority falls short, direct Workers to pause affected work, finish safe independent checks and report evidence, impact and conditions for resuming. Resume only once resolved. Never take over another Ticket or claim blocked work succeeded. If a critical unknown could overturn shared design, obtain decisive evidence within authority before further investment, suspend affected execution and replan before resuming. Return new grants and changes to commitments to the user.
+
+In `Acceptance criteria`, pair each result with sufficient evidence and its limits right there. Preserve necessary starting conditions, actions, observable outcomes, prescribed checks, order and special reporting requirements. Only cases explicitly required by the source are independently mandatory. Check permissions and safeguards where behavior first takes effect. For shared scenarios, name the available input or substitute and the local result it proves. Assign required real integration checks to the Ticket with all prerequisites and exclude them from earlier pass criteria. Scenario IDs alone are insufficient.
 
 **Wide Refactor exception (Expand–Contract).** For mechanical codebase-wide changes (e.g. renaming a shared symbol or public schema/column) where no single **Vertical Slice** can land green, sequence as **Expand–Contract**:
 
@@ -157,7 +164,7 @@ Spec: [spec.md](../../spec.md)
 - One row per Ticket in ascending stable directory-local ID order. Use T-01 through T-99. Append from the highest retained number plus one. Stop and report exhaustion. Never renumber for dependencies. T-02 may depend on T-05.
 - List direct prerequisites only, comma-separated and all required, or `-` for none. Reject duplicate edges, missing targets, self-dependencies and cycles.
 - One distinct file per ID, `T-NN-<slug>.md` with lowercase English words separated by hyphens. Use the exact filename as link text and `./filename` as target in this directory. Reject aliases.
-- Start each Ticket with only the matching id in frontmatter regardless of project field requests. Match the H1 ID and supply a nonempty title. Write title and prose in the input language. Keep the headings below and checkable criteria. Omit References unless useful, using existing relative links from the Ticket. Scale detail to the decision.
+- Start each Ticket with only the matching id in frontmatter regardless of project field requests. Match the H1 ID and supply a nonempty title. Write title and prose in the input language. Keep the English H2s below in order, Step 2’s English labels and checkable criteria. Omit References unless useful and keep it to brief relative links to existing materials. Scale detail to the decision.
 
 ```markdown
 ---
@@ -168,9 +175,11 @@ id: T-02
 
 ## What to build
 
-Let users edit and save the body of a saved note. Include tests. Only modify the note editor module and its tests.
-You may inspect the storage module. Understand and reuse its interfaces for reading and updating notes by ID. Preserve the original ID and leave the storage interfaces and data format unchanged.
-First verify that you can read a saved note by ID. If the read fails, pause the affected work, report the steps to reproduce the failure and its impact, and retry once reads work again.
+Users cannot correct a saved note. Add body editing and saving to the note editor and cover the change with tests. Preserve the original ID so existing links still open the edited note. Creating a copy with the new text would leave those links pointing to stale content.
+
+**Editable Scope** — Modify only the note editor module and its tests. You may inspect storage and must understand and reuse its read and update operations by ID. Leave storage code, interfaces and data format unchanged.
+
+Use disposable local test notes only. Leave user data untouched. First read a saved test note by ID to confirm storage can retrieve the target. If that fails, pause editing work, report the reproduction steps and impact, and retry the read once the prerequisite is restored. Resume when the original ID resolves correctly.
 
 ## References
 
@@ -178,5 +187,6 @@ First verify that you can read a saved note by ID. If the read fails, pause the 
 
 ## Acceptance criteria
 
-- [ ] Record the ID of a note whose body is “The spring breeze turns the southern bank of the Yangtze green again”. Replace the body with “Autumn rain”, save and quit. Reopen the note by its original ID and verify that the body reads exactly “Autumn rain”. Report the result at delivery.
+- [ ] Run the editor tests first and report whether saving updates the original ID without creating a copy. This covers the tested editor behavior only.
+- [ ] Record the ID of a disposable test note whose body is “The spring breeze turns the southern bank of the Yangtze green again”. Replace the body with “Autumn rain”, save and quit. Reopen the note by its original ID and verify that the body reads exactly “Autumn rain”. At delivery, report the original ID and the reopened value. This checks persistence by ID for the exercised edit only.
 ```

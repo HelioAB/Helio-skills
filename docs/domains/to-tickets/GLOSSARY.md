@@ -13,11 +13,11 @@ The scope of autonomous work leading to one human feedback point, bounded by wha
 _Avoid_: Dependency level, ticket batch
 
 **Ticket**:
-A standalone local Markdown work unit sized for a single fresh agent context window. It describes the outcome, required inputs and acceptance checks for work such as a **Vertical Slice** or an **Expand–Contract** step.
+A standalone local Markdown work unit sized for a single fresh agent context window. It describes the required outcome and inputs, the **Worker**’s authority (including **Editable Scope**) and the evidence needed for acceptance.
 _Avoid_: Issue, task, card, subtask
 
 **Editable Scope**:
-The part of a project a **Worker** may change to fulfill a **Ticket**, bounded by its engineering responsibility and applicable permissions. Material needed to understand the work may lie outside this scope.
+The part of a project a **Worker** may change to fulfill a **Ticket**, bounded by its engineering responsibility and applicable permissions. Authority to inspect resources, run operations or cause external effects is separate from authority to edit.
 _Avoid_: Read access, exhaustive file list
 
 **Ticket Index**:
